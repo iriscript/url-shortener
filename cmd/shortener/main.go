@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/iriscript/url-shortener/internal/app/logger"
+	"github.com/iriscript/url-shortener/internal/audit"
 	"github.com/iriscript/url-shortener/internal/config"
 	"github.com/iriscript/url-shortener/internal/database"
 	"github.com/iriscript/url-shortener/internal/deleter"
@@ -79,7 +80,20 @@ func run() error {
 		}
 	}()
 
-	h := handler.NewURLHandler(repo, del, cfg.Handler)
+	aud, err := audit.New(cfg.Audit)
+	if err != nil {
+		return fmt.Errorf("failed to init audit: %w", err)
+	}
+	defer func() {
+		stopCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+		defer cancel()
+
+		if err := aud.Stop(stopCtx); err != nil {
+			log.Error().Err(err).Msg("Failed to flush pending audit events")
+		}
+	}()
+
+	h := handler.NewURLHandler(repo, del, aud, cfg.Handler)
 	ping := handler.NewPingHandler(db)
 	rout := router.NewRouter(h, ping, cfg.Auth)
 	srv := server.New(cfg.Server, rout)

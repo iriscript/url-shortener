@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -106,6 +107,28 @@ func (m *mockDeleter) Enqueue(userID string, ids []string) {
 	}
 }
 
+// mockAuditor records every published event so tests can assert on the fan-out.
+type mockAuditor struct {
+	mu     sync.Mutex
+	events []model.AuditEvent
+}
+
+var _ handler.Auditor = (*mockAuditor)(nil)
+
+func (m *mockAuditor) Notify(event model.AuditEvent) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	m.events = append(m.events, event)
+}
+
+func (m *mockAuditor) collected() []model.AuditEvent {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	return append([]model.AuditEvent(nil), m.events...)
+}
+
 func newTestHTTPServer(t *testing.T, repo handler.URLRepository) *httptest.Server {
 	t.Helper()
 
@@ -115,8 +138,20 @@ func newTestHTTPServer(t *testing.T, repo handler.URLRepository) *httptest.Serve
 func newTestHTTPServerWithDeleter(t *testing.T, repo handler.URLRepository, del handler.Deleter) *httptest.Server {
 	t.Helper()
 
+	return newTestHTTPServerWith(t, repo, del, &mockAuditor{})
+}
+
+func newTestHTTPServerWithAuditor(t *testing.T, repo handler.URLRepository, aud handler.Auditor) *httptest.Server {
+	t.Helper()
+
+	return newTestHTTPServerWith(t, repo, &mockDeleter{}, aud)
+}
+
+func newTestHTTPServerWith(t *testing.T, repo handler.URLRepository, del handler.Deleter, aud handler.Auditor) *httptest.Server {
+	t.Helper()
+
 	rout := router.NewRouter(
-		handler.NewURLHandler(repo, del, config.HandlerConfig{BaseURL: baseURL}),
+		handler.NewURLHandler(repo, del, aud, config.HandlerConfig{BaseURL: baseURL}),
 		handler.NewPingHandler(&mockPinger{pingFunc: func(context.Context) error { return nil }}),
 		config.AuthConfig{SecretKey: testSecret},
 	)
