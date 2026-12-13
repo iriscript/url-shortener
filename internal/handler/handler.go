@@ -8,6 +8,7 @@ import (
 	"math/rand"
 	"net/http"
 	"net/url"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/iriscript/url-shortener/internal/model"
@@ -39,14 +40,35 @@ type Deleter interface {
 	Enqueue(userID string, ids []string)
 }
 
+type Auditor interface {
+	Notify(event model.AuditEvent)
+}
+
 type URLHandler struct {
 	repo    URLRepository
 	deleter Deleter
+	auditor Auditor
 	baseURL string
 }
 
-func NewURLHandler(repo URLRepository, deleter Deleter, cfg config.HandlerConfig) *URLHandler {
-	return &URLHandler{repo: repo, deleter: deleter, baseURL: cfg.BaseURL}
+func NewURLHandler(repo URLRepository, deleter Deleter, auditor Auditor, cfg config.HandlerConfig) *URLHandler {
+	return &URLHandler{repo: repo, deleter: deleter, auditor: auditor, baseURL: cfg.BaseURL}
+}
+
+// audit publishes an audit event for a request that has been handled successfully.
+func (h *URLHandler) audit(c *gin.Context, action, originalURL string) {
+	if h.auditor == nil {
+		return
+	}
+
+	userID, _ := middleware.UserID(c)
+
+	h.auditor.Notify(model.AuditEvent{
+		Timestamp: time.Now().Unix(),
+		Action:    action,
+		UserID:    userID,
+		URL:       originalURL,
+	})
 }
 
 func (h *URLHandler) Shorten(c *gin.Context) {
@@ -64,6 +86,8 @@ func (h *URLHandler) Shorten(c *gin.Context) {
 		c.String(http.StatusInternalServerError, http.StatusText(http.StatusInternalServerError))
 		return
 	}
+
+	h.audit(c, model.ActionShorten, string(body))
 
 	status := http.StatusCreated
 	if existed {
@@ -94,6 +118,8 @@ func (h *URLHandler) ShortenJSON(c *gin.Context) {
 		writeJSON(c, http.StatusInternalServerError, gin.H{"error": http.StatusText(http.StatusInternalServerError)})
 		return
 	}
+
+	h.audit(c, model.ActionShorten, request.URL)
 
 	status := http.StatusCreated
 	if existed {
@@ -206,6 +232,8 @@ func (h *URLHandler) Redirect(c *gin.Context) {
 		c.String(http.StatusInternalServerError, http.StatusText(http.StatusInternalServerError))
 		return
 	}
+
+	h.audit(c, model.ActionFollow, originalURL)
 
 	c.Header("Location", originalURL)
 	c.Status(http.StatusTemporaryRedirect)

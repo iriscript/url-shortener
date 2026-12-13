@@ -23,6 +23,11 @@ const (
 	defaultDeleterBatchSize     = 100
 	defaultDeleterFlushInterval = 10 * time.Second
 	defaultDeleterFlushTimeout  = 5 * time.Second
+
+	defaultAuditFile    = ""
+	defaultAuditURL     = ""
+	defaultAuditBuffer  = 256
+	defaultAuditTimeout = 5 * time.Second
 )
 
 type ServerConfig struct {
@@ -54,6 +59,13 @@ type DeleterConfig struct {
 	FlushTimeout  time.Duration `env:"DELETER_FLUSH_TIMEOUT"`
 }
 
+type AuditConfig struct {
+	File    string        `env:"AUDIT_FILE"`
+	URL     string        `env:"AUDIT_URL"`
+	Buffer  int           `env:"AUDIT_BUFFER"`
+	Timeout time.Duration `env:"AUDIT_TIMEOUT"`
+}
+
 type Config struct {
 	Server   ServerConfig
 	Handler  HandlerConfig
@@ -61,6 +73,7 @@ type Config struct {
 	Database DatabaseConfig
 	Auth     AuthConfig
 	Deleter  DeleterConfig
+	Audit    AuditConfig
 }
 
 func New() *Config {
@@ -90,9 +103,16 @@ func parse(args []string, environment map[string]string) (*Config, error) {
 			FlushInterval: defaultDeleterFlushInterval,
 			FlushTimeout:  defaultDeleterFlushTimeout,
 		},
+		Audit: AuditConfig{
+			File:    defaultAuditFile,
+			URL:     defaultAuditURL,
+			Buffer:  defaultAuditBuffer,
+			Timeout: defaultAuditTimeout,
+		},
 	}
 
 	var flagAddr, flagBaseURL, flagFileStoragePath, flagDatabaseDSN, flagSecretKey string
+	var flagAuditFile, flagAuditURL string
 	var flagDeleterWorkers, flagDeleterMaxWriters, flagDeleterTaskBuffer, flagDeleterBatchSize int
 	var flagDeleterFlushInterval, flagDeleterFlushTimeout time.Duration
 
@@ -108,6 +128,8 @@ func parse(args []string, environment map[string]string) (*Config, error) {
 	fs.IntVar(&flagDeleterBatchSize, "deleter-batch-size", defaultDeleterBatchSize, "how many records a delete batch holds")
 	fs.DurationVar(&flagDeleterFlushInterval, "deleter-flush-interval", defaultDeleterFlushInterval, "how often a partial delete batch is flushed")
 	fs.DurationVar(&flagDeleterFlushTimeout, "deleter-flush-timeout", defaultDeleterFlushTimeout, "time limit of a single delete batch write")
+	fs.StringVar(&flagAuditFile, "audit-file", defaultAuditFile, "path to the file audit events are appended to; empty disables the file audit sink")
+	fs.StringVar(&flagAuditURL, "audit-url", defaultAuditURL, "URL of the remote audit sink events are posted to; empty disables the remote audit sink")
 	flagErr := fs.Parse(args)
 
 	passed := make(map[string]bool)
@@ -145,6 +167,12 @@ func parse(args []string, environment map[string]string) (*Config, error) {
 	}
 	if passed["deleter-flush-timeout"] {
 		cfg.Deleter.FlushTimeout = flagDeleterFlushTimeout
+	}
+	if passed["audit-file"] {
+		cfg.Audit.File = flagAuditFile
+	}
+	if passed["audit-url"] {
+		cfg.Audit.URL = flagAuditURL
 	}
 
 	envErr := env.ParseWithOptions(&cfg, env.Options{Environment: environment})
