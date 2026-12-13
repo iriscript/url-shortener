@@ -152,7 +152,7 @@ func (r *PostgresRepository) GetByUser(ctx context.Context, userID string) ([]UR
 	}
 	defer rows.Close()
 
-	records := make([]URLRecord, 0)
+	records := make([]URLRecord, 0, 16)
 	for rows.Next() {
 		rec := URLRecord{UserID: userID}
 		if err := rows.Scan(&rec.ID, &rec.OriginalURL); err != nil {

@@ -1,0 +1,18 @@
+File: shortener.exe
+Build ID: C:\Users\bella\Desktop\Projects\url-shortener\bin\shortener.exe2026-12-13 22:24:19.8467378 +0500 +05
+Type: alloc_objects
+Time: 2026-12-13 22:24:03 +05
+Showing nodes accounting for -1030826896, 84.86% of 1214795074 total
+Dropped 449 nodes (cum <= 6073975)
+Showing top 10 nodes out of 23
+      flat  flat%   sum%        cum   cum%
+-343507448 28.28% 28.28% -859034878 70.71%  net/url.(*URL).joinPath
+ 172092696 14.17% 14.11%  172092696 14.17%  github.com/iriscript/url-shortener/internal/handler.(*URLHandler).shortURL (inline)
+-172075806 14.17% 28.28% -515527430 42.44%  path.Join
+-171944501 14.15% 42.43% -171944501 14.15%  internal/bytealg.MakeNoZero
+-171925465 14.15% 56.58% -171925465 14.15%  net/url.parse
+-171788270 14.14% 70.72% -171788270 14.14%  path.(*lazybuf).append (inline)
+-171663354 14.13% 84.85% -171663354 14.13%  path.(*lazybuf).string (inline)
+    -18212 0.0015% 84.86% -1031624187 84.92%  github.com/iriscript/url-shortener/internal/router.NewRouter.AuthMiddleware.func3
+      2565 0.00021% 84.86% -1032102102 84.96%  net/http.(*conn).serve
+       899 7.4e-05% 84.86% -1031986664 84.95%  github.com/iriscript/url-shortener/internal/router.NewRouter.GzipMiddleware.func2

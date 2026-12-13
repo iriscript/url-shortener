@@ -22,23 +22,43 @@ type URLRecord struct {
 	UserID      string
 }
 
+const noUser int32 = -1
+
+type urlEntry struct {
+	originalURL string
+	user        int32
+	deleted     bool
+}
+
 type MemoryRepository struct {
-	mu      sync.Mutex
-	m       map[string]string
-	byURL   map[string]string
-	byUser  map[string][]string
-	owner   map[string]string
-	deleted map[string]struct{}
+	mu     sync.Mutex
+	byID   map[string]urlEntry
+	byURL  map[string]string
+	byUser map[string][]string
+
+	users     []string
+	userIndex map[string]int32
 }
 
 func NewMemoryRepository() *MemoryRepository {
 	return &MemoryRepository{
-		m:       make(map[string]string),
-		byURL:   make(map[string]string),
-		byUser:  make(map[string][]string),
-		owner:   make(map[string]string),
-		deleted: make(map[string]struct{}),
+		byID:      make(map[string]urlEntry),
+		byURL:     make(map[string]string),
+		byUser:    make(map[string][]string),
+		userIndex: make(map[string]int32),
 	}
+}
+
+func (r *MemoryRepository) internUser(userID string) int32 {
+	if idx, ok := r.userIndex[userID]; ok {
+		return idx
+	}
+
+	idx := int32(len(r.users))
+	r.users = append(r.users, userID)
+	r.userIndex[userID] = idx
+
+	return idx
 }
 
 func (r *MemoryRepository) Save(_ context.Context, rec URLRecord) (string, error) {
@@ -48,7 +68,7 @@ func (r *MemoryRepository) Save(_ context.Context, rec URLRecord) (string, error
 	if existingID, exists := r.byURL[rec.OriginalURL]; exists {
 		return existingID, ErrURLConflict
 	}
-	if _, exists := r.m[rec.ID]; exists {
+	if _, exists := r.byID[rec.ID]; exists {
 		return "", ErrIDConflict
 	}
 
@@ -69,7 +89,7 @@ func (r *MemoryRepository) SaveBatch(_ context.Context, records []URLRecord) ([]
 			stored[i] = URLRecord{ID: existingID, OriginalURL: rec.OriginalURL, UserID: rec.UserID}
 			continue
 		}
-		if _, exists := r.m[rec.ID]; exists {
+		if _, exists := r.byID[rec.ID]; exists {
 			return nil, ErrIDConflict
 		}
 		if _, duplicate := seen[rec.ID]; duplicate {
@@ -81,7 +101,7 @@ func (r *MemoryRepository) SaveBatch(_ context.Context, records []URLRecord) ([]
 	}
 
 	for _, rec := range stored {
-		if _, alreadyStored := r.m[rec.ID]; alreadyStored {
+		if _, alreadyStored := r.byID[rec.ID]; alreadyStored {
 			continue
 		}
 
@@ -95,16 +115,15 @@ func (r *MemoryRepository) Get(_ context.Context, id string) (string, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	if _, deleted := r.deleted[id]; deleted {
-		return "", ErrDeleted
-	}
-
-	originalURL, ok := r.m[id]
+	entry, ok := r.byID[id]
 	if !ok {
 		return "", ErrNotFound
 	}
+	if entry.deleted {
+		return "", ErrDeleted
+	}
 
-	return originalURL, nil
+	return entry.originalURL, nil
 }
 
 func (r *MemoryRepository) GetByUser(_ context.Context, userID string) ([]URLRecord, error) {
@@ -114,10 +133,12 @@ func (r *MemoryRepository) GetByUser(_ context.Context, userID string) ([]URLRec
 	ids := r.byUser[userID]
 	records := make([]URLRecord, 0, len(ids))
 	for _, id := range ids {
-		if _, deleted := r.deleted[id]; deleted {
+		entry, ok := r.byID[id]
+		if !ok || entry.deleted {
 			continue
 		}
-		records = append(records, URLRecord{ID: id, OriginalURL: r.m[id], UserID: userID})
+
+		records = append(records, URLRecord{ID: id, OriginalURL: entry.originalURL, UserID: userID})
 	}
 
 	return records, nil
@@ -128,17 +149,22 @@ func (r *MemoryRepository) MarkDeleted(_ context.Context, records []model.Delete
 	defer r.mu.Unlock()
 
 	for _, rec := range records {
-		if owner, ok := r.owner[rec.ID]; !ok || owner != rec.UserID {
+		entry, ok := r.byID[rec.ID]
+		if !ok {
 			continue
 		}
-		if _, deleted := r.deleted[rec.ID]; deleted {
+		if entry.user == noUser || r.users[entry.user] != rec.UserID {
+			continue
+		}
+		if entry.deleted {
 			continue
 		}
 
-		r.deleted[rec.ID] = struct{}{}
+		entry.deleted = true
+		r.byID[rec.ID] = entry
 
-		if originalURL, ok := r.m[rec.ID]; ok && r.byURL[originalURL] == rec.ID {
-			delete(r.byURL, originalURL)
+		if r.byURL[entry.originalURL] == rec.ID {
+			delete(r.byURL, entry.originalURL)
 		}
 	}
 
@@ -147,10 +173,13 @@ func (r *MemoryRepository) MarkDeleted(_ context.Context, records []model.Delete
 
 // store indexes a record that is known to be absent. The caller must hold the mutex.
 func (r *MemoryRepository) store(rec URLRecord) {
-	r.m[rec.ID] = rec.OriginalURL
-	r.byURL[rec.OriginalURL] = rec.ID
+	entry := urlEntry{originalURL: rec.OriginalURL, user: noUser}
+
 	if rec.UserID != "" {
+		entry.user = r.internUser(rec.UserID)
 		r.byUser[rec.UserID] = append(r.byUser[rec.UserID], rec.ID)
-		r.owner[rec.ID] = rec.UserID
 	}
+
+	r.byID[rec.ID] = entry
+	r.byURL[rec.OriginalURL] = rec.ID
 }

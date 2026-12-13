@@ -1,0 +1,120 @@
+?   	github.com/iriscript/url-shortener/internal/app/logger	[no test files]
+PASS
+ok  	github.com/iriscript/url-shortener/internal/audit	0.722s
+goos: windows
+goarch: amd64
+pkg: github.com/iriscript/url-shortener/internal/auth
+cpu: 12th Gen Intel(R) Core(TM) i5-12400
+BenchmarkNewUserID-12     	10609404	       116.6 ns/op	      32 B/op	       1 allocs/op
+BenchmarkNewUserID-12     	11019404	       119.0 ns/op	      32 B/op	       1 allocs/op
+BenchmarkNewUserID-12     	 9738986	       118.8 ns/op	      32 B/op	       1 allocs/op
+BenchmarkNewToken-12      	  541017	      2187 ns/op	    2074 B/op	      33 allocs/op
+BenchmarkNewToken-12      	  554397	      2176 ns/op	    2074 B/op	      33 allocs/op
+BenchmarkNewToken-12      	  593659	      2210 ns/op	    2074 B/op	      33 allocs/op
+BenchmarkParseToken-12    	  361602	      3498 ns/op	    2672 B/op	      49 allocs/op
+BenchmarkParseToken-12    	  329737	      3636 ns/op	    2672 B/op	      49 allocs/op
+BenchmarkParseToken-12    	  357325	      3456 ns/op	    2672 B/op	      49 allocs/op
+PASS
+ok  	github.com/iriscript/url-shortener/internal/auth	11.386s
+PASS
+ok  	github.com/iriscript/url-shortener/internal/config	0.135s
+?   	github.com/iriscript/url-shortener/internal/database	[no test files]
+PASS
+ok  	github.com/iriscript/url-shortener/internal/deleter	0.148s
+goos: windows
+goarch: amd64
+pkg: github.com/iriscript/url-shortener/internal/handler
+cpu: 12th Gen Intel(R) Core(TM) i5-12400
+BenchmarkShortenPlain-12       	  127502	      9170 ns/op	   11508 B/op	      94 allocs/op
+BenchmarkShortenPlain-12       	  123309	      9466 ns/op	   11520 B/op	      94 allocs/op
+BenchmarkShortenPlain-12       	  124922	      9403 ns/op	   11516 B/op	      94 allocs/op
+BenchmarkShortenJSON-12        	   91779	     11346 ns/op	   11869 B/op	     100 allocs/op
+BenchmarkShortenJSON-12        	  105908	     11091 ns/op	   11893 B/op	     100 allocs/op
+BenchmarkShortenJSON-12        	  107438	     10842 ns/op	   11888 B/op	     100 allocs/op
+BenchmarkShortenJSONGzip-12    	    7682	    263206 ns/op	  874407 B/op	     134 allocs/op
+BenchmarkShortenJSONGzip-12    	    2923	    396511 ns/op	  874574 B/op	     135 allocs/op
+BenchmarkShortenJSONGzip-12    	    3642	    318774 ns/op	  874734 B/op	     136 allocs/op
+BenchmarkShortenBatch/size=10-12         	   42337	     27957 ns/op	   21554 B/op	     206 allocs/op
+BenchmarkShortenBatch/size=10-12         	   42376	     29121 ns/op	   21551 B/op	     206 allocs/op
+BenchmarkShortenBatch/size=10-12         	   42457	     31080 ns/op	   21551 B/op	     206 allocs/op
+BenchmarkShortenBatch/size=100-12        	    6213	    175376 ns/op	  131263 B/op	    1113 allocs/op
+BenchmarkShortenBatch/size=100-12        	    7928	    185120 ns/op	  131246 B/op	    1113 allocs/op
+BenchmarkShortenBatch/size=100-12        	    6037	    179415 ns/op	  131234 B/op	    1113 allocs/op
+BenchmarkRedirect-12                     	  125437	      9109 ns/op	   10183 B/op	      76 allocs/op
+BenchmarkRedirect-12                     	  126121	      9300 ns/op	   10182 B/op	      76 allocs/op
+BenchmarkRedirect-12                     	  123514	      9412 ns/op	   10188 B/op	      76 allocs/op
+BenchmarkUserURLs/n=10-12                	   78152	     19410 ns/op	   17213 B/op	     155 allocs/op
+BenchmarkUserURLs/n=10-12                	   60094	     20937 ns/op	   17213 B/op	     155 allocs/op
+BenchmarkUserURLs/n=10-12                	   60651	     18813 ns/op	   17210 B/op	     155 allocs/op
+BenchmarkUserURLs/n=100-12               	   13974	     84632 ns/op	   83507 B/op	     785 allocs/op
+BenchmarkUserURLs/n=100-12               	   13442	     87838 ns/op	   83467 B/op	     785 allocs/op
+BenchmarkUserURLs/n=100-12               	   13900	     84565 ns/op	   83430 B/op	     785 allocs/op
+BenchmarkUserURLs/n=1000-12              	    1492	    859601 ns/op	  787070 B/op	    7094 allocs/op
+BenchmarkUserURLs/n=1000-12              	    1614	    870838 ns/op	  784902 B/op	    7094 allocs/op
+BenchmarkUserURLs/n=1000-12              	    1740	    850947 ns/op	  785764 B/op	    7094 allocs/op
+BenchmarkGenerateID-12                   	16725274	        79.10 ns/op	       8 B/op	       1 allocs/op
+BenchmarkGenerateID-12                   	15175178	        75.48 ns/op	       8 B/op	       1 allocs/op
+BenchmarkGenerateID-12                   	17048118	        82.72 ns/op	       8 B/op	       1 allocs/op
+PASS
+ok  	github.com/iriscript/url-shortener/internal/handler	37.714s
+?   	github.com/iriscript/url-shortener/internal/model	[no test files]
+?   	github.com/iriscript/url-shortener/internal/profiler	[no test files]
+goos: windows
+goarch: amd64
+pkg: github.com/iriscript/url-shortener/internal/repository
+cpu: 12th Gen Intel(R) Core(TM) i5-12400
+BenchmarkMemorySave-12           	 1000000	      1148 ns/op	     703 B/op	       4 allocs/op
+BenchmarkMemorySave-12           	 1000000	      1023 ns/op	     702 B/op	       4 allocs/op
+BenchmarkMemorySave-12           	 1000000	      1072 ns/op	     702 B/op	       4 allocs/op
+BenchmarkMemoryGet-12            	11286765	       101.2 ns/op	      23 B/op	       1 allocs/op
+BenchmarkMemoryGet-12            	10333220	       104.2 ns/op	      23 B/op	       1 allocs/op
+BenchmarkMemoryGet-12            	 9879795	       106.0 ns/op	      23 B/op	       1 allocs/op
+BenchmarkMemoryGetParallel-12    	 7150100	       163.0 ns/op	      24 B/op	       1 allocs/op
+BenchmarkMemoryGetParallel-12    	 6873225	       164.9 ns/op	      24 B/op	       1 allocs/op
+BenchmarkMemoryGetParallel-12    	 7182656	       158.6 ns/op	      24 B/op	       1 allocs/op
+BenchmarkMemoryGetByUser/seeded=1000-12         	  331430	      3229 ns/op	    6144 B/op	       1 allocs/op
+BenchmarkMemoryGetByUser/seeded=1000-12         	  451616	      3560 ns/op	    6144 B/op	       1 allocs/op
+BenchmarkMemoryGetByUser/seeded=1000-12         	  338046	      3649 ns/op	    6144 B/op	       1 allocs/op
+BenchmarkMemoryGetByUser/seeded=10000-12        	   19803	     56824 ns/op	   65536 B/op	       1 allocs/op
+BenchmarkMemoryGetByUser/seeded=10000-12        	   24595	     55019 ns/op	   65536 B/op	       1 allocs/op
+BenchmarkMemoryGetByUser/seeded=10000-12        	   21372	     51515 ns/op	   65536 B/op	       1 allocs/op
+BenchmarkMemorySaveBatch-12                     	   10000	    130185 ns/op	   78631 B/op	     406 allocs/op
+BenchmarkMemorySaveBatch-12                     	   10000	    112634 ns/op	   78655 B/op	     406 allocs/op
+BenchmarkMemorySaveBatch-12                     	   10000	    114195 ns/op	   78631 B/op	     406 allocs/op
+BenchmarkMemoryMarkDeleted-12                   	   51300	     20587 ns/op	    3334 B/op	     299 allocs/op
+BenchmarkMemoryMarkDeleted-12                   	   43077	     23335 ns/op	    3360 B/op	     299 allocs/op
+BenchmarkMemoryMarkDeleted-12                   	   46318	     22443 ns/op	    3349 B/op	     299 allocs/op
+BenchmarkFileSave-12                            	  381358	      3153 ns/op	     623 B/op	       6 allocs/op
+BenchmarkFileSave-12                            	  440908	      3112 ns/op	     601 B/op	       6 allocs/op
+BenchmarkFileSave-12                            	  432997	      3060 ns/op	     585 B/op	       6 allocs/op
+BenchmarkFileGet-12                             	12391752	        95.57 ns/op	      23 B/op	       1 allocs/op
+BenchmarkFileGet-12                             	12588380	        93.78 ns/op	      23 B/op	       1 allocs/op
+BenchmarkFileGet-12                             	12536668	        94.21 ns/op	      23 B/op	       1 allocs/op
+PASS
+ok  	github.com/iriscript/url-shortener/internal/repository	32.670s
+?   	github.com/iriscript/url-shortener/internal/router	[no test files]
+goos: windows
+goarch: amd64
+pkg: github.com/iriscript/url-shortener/internal/router/middleware
+cpu: 12th Gen Intel(R) Core(TM) i5-12400
+BenchmarkGzipResponse-12        	    9120	    115580 ns/op	  822270 B/op	      46 allocs/op
+BenchmarkGzipResponse-12        	    8690	    118781 ns/op	  822264 B/op	      46 allocs/op
+BenchmarkGzipResponse-12        	   10000	    117673 ns/op	  822320 B/op	      46 allocs/op
+BenchmarkGzipPassthrough-12     	  399546	      3302 ns/op	   12661 B/op	      23 allocs/op
+BenchmarkGzipPassthrough-12     	  420036	      3397 ns/op	   12661 B/op	      23 allocs/op
+BenchmarkGzipPassthrough-12     	  384205	      3304 ns/op	   12661 B/op	      23 allocs/op
+BenchmarkGzipRequest-12         	   67986	     19884 ns/op	   58365 B/op	      33 allocs/op
+BenchmarkGzipRequest-12         	   57366	     19541 ns/op	   58361 B/op	      33 allocs/op
+BenchmarkGzipRequest-12         	   57301	     20231 ns/op	   58366 B/op	      33 allocs/op
+BenchmarkAuthReusesCookie-12    	  132360	     10264 ns/op	    9948 B/op	      77 allocs/op
+BenchmarkAuthReusesCookie-12    	  109299	      9904 ns/op	    9948 B/op	      77 allocs/op
+BenchmarkAuthReusesCookie-12    	  123193	     10135 ns/op	    9947 B/op	      77 allocs/op
+BenchmarkAuthIssuesCookie-12    	  163566	      8950 ns/op	    9151 B/op	      57 allocs/op
+BenchmarkAuthIssuesCookie-12    	  143488	      9342 ns/op	    9151 B/op	      57 allocs/op
+BenchmarkAuthIssuesCookie-12    	  130521	      9228 ns/op	    9151 B/op	      57 allocs/op
+BenchmarkLogMiddleware-12       	  194576	      5537 ns/op	    5315 B/op	      13 allocs/op
+BenchmarkLogMiddleware-12       	  244905	      5322 ns/op	    5315 B/op	      13 allocs/op
+BenchmarkLogMiddleware-12       	  196022	      5569 ns/op	    5316 B/op	      13 allocs/op
+PASS
+ok  	github.com/iriscript/url-shortener/internal/router/middleware	22.157s
+?   	github.com/iriscript/url-shortener/internal/server	[no test files]

@@ -268,3 +268,102 @@ func TestParse_ZeroIsAValueNotAnAbsentSetting(t *testing.T) {
 		})
 	}
 }
+
+func TestParse_AuditPriority(t *testing.T) {
+	flagArgs := []string{
+		"--audit-file", "/tmp/from-flag.log",
+		"--audit-url", "http://from-flag.example/audit",
+	}
+	envVars := map[string]string{
+		"AUDIT_FILE": "/tmp/from-env.log",
+		"AUDIT_URL":  "http://from-env.example/audit",
+	}
+
+	tests := []struct {
+		name        string
+		args        []string
+		environment map[string]string
+		wantFile    string
+		wantURL     string
+	}{
+		{
+			name:        "disabled by default",
+			environment: map[string]string{},
+			wantFile:    defaultAuditFile,
+			wantURL:     defaultAuditURL,
+		},
+		{
+			name:        "flags win over defaults",
+			args:        flagArgs,
+			environment: map[string]string{},
+			wantFile:    "/tmp/from-flag.log",
+			wantURL:     "http://from-flag.example/audit",
+		},
+		{
+			name:        "env wins over flags",
+			args:        flagArgs,
+			environment: envVars,
+			wantFile:    "/tmp/from-env.log",
+			wantURL:     "http://from-env.example/audit",
+		},
+		{
+			name:        "env wins over defaults when no flags given",
+			environment: envVars,
+			wantFile:    "/tmp/from-env.log",
+			wantURL:     "http://from-env.example/audit",
+		},
+		{
+			name:        "single dash is accepted too",
+			args:        []string{"-audit-file", "/tmp/single-dash.log"},
+			environment: map[string]string{},
+			wantFile:    "/tmp/single-dash.log",
+			wantURL:     defaultAuditURL,
+		},
+		{
+			name:        "each sink resolves independently",
+			args:        []string{"--audit-file", "/tmp/from-flag.log"},
+			environment: map[string]string{"AUDIT_URL": "http://from-env.example/audit"},
+			wantFile:    "/tmp/from-flag.log",
+			wantURL:     "http://from-env.example/audit",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg, err := parse(tt.args, tt.environment)
+			if err != nil {
+				t.Fatalf("parse failed: %v", err)
+			}
+
+			if cfg.Audit.File != tt.wantFile {
+				t.Errorf("Audit.File = %q, want %q", cfg.Audit.File, tt.wantFile)
+			}
+			if cfg.Audit.URL != tt.wantURL {
+				t.Errorf("Audit.URL = %q, want %q", cfg.Audit.URL, tt.wantURL)
+			}
+			if cfg.Audit.Buffer != defaultAuditBuffer {
+				t.Errorf("Audit.Buffer = %d, want the default %d", cfg.Audit.Buffer, defaultAuditBuffer)
+			}
+			if cfg.Audit.Timeout != defaultAuditTimeout {
+				t.Errorf("Audit.Timeout = %s, want the default %s", cfg.Audit.Timeout, defaultAuditTimeout)
+			}
+		})
+	}
+}
+
+func TestParse_AuditBufferAndTimeoutFromEnv(t *testing.T) {
+	cfg, err := parse(nil, map[string]string{
+		"AUDIT_BUFFER":  "16",
+		"AUDIT_TIMEOUT": "3s",
+	})
+	if err != nil {
+		t.Fatalf("parse failed: %v", err)
+	}
+
+	if cfg.Audit.Buffer != 16 {
+		t.Errorf("Audit.Buffer = %d, want 16", cfg.Audit.Buffer)
+	}
+	if cfg.Audit.Timeout != 3*time.Second {
+		t.Errorf("Audit.Timeout = %s, want 3s", cfg.Audit.Timeout)
+	}
+}

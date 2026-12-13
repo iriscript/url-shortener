@@ -23,6 +23,14 @@ const (
 	defaultDeleterBatchSize     = 100
 	defaultDeleterFlushInterval = 10 * time.Second
 	defaultDeleterFlushTimeout  = 5 * time.Second
+
+	defaultPprofAddress   = ""
+	defaultMemProfileRate = 0
+
+	defaultAuditFile    = ""
+	defaultAuditURL     = ""
+	defaultAuditBuffer  = 256
+	defaultAuditTimeout = 5 * time.Second
 )
 
 type ServerConfig struct {
@@ -54,6 +62,18 @@ type DeleterConfig struct {
 	FlushTimeout  time.Duration `env:"DELETER_FLUSH_TIMEOUT"`
 }
 
+type PprofConfig struct {
+	Address        string `env:"PPROF_ADDRESS"`
+	MemProfileRate int    `env:"MEM_PROFILE_RATE"`
+}
+
+type AuditConfig struct {
+	File    string        `env:"AUDIT_FILE"`
+	URL     string        `env:"AUDIT_URL"`
+	Buffer  int           `env:"AUDIT_BUFFER"`
+	Timeout time.Duration `env:"AUDIT_TIMEOUT"`
+}
+
 type Config struct {
 	Server   ServerConfig
 	Handler  HandlerConfig
@@ -61,6 +81,8 @@ type Config struct {
 	Database DatabaseConfig
 	Auth     AuthConfig
 	Deleter  DeleterConfig
+	Audit    AuditConfig
+	Pprof    PprofConfig
 }
 
 func New() *Config {
@@ -90,9 +112,19 @@ func parse(args []string, environment map[string]string) (*Config, error) {
 			FlushInterval: defaultDeleterFlushInterval,
 			FlushTimeout:  defaultDeleterFlushTimeout,
 		},
+		Pprof: PprofConfig{Address: defaultPprofAddress, MemProfileRate: defaultMemProfileRate},
+		Audit: AuditConfig{
+			File:    defaultAuditFile,
+			URL:     defaultAuditURL,
+			Buffer:  defaultAuditBuffer,
+			Timeout: defaultAuditTimeout,
+		},
 	}
 
 	var flagAddr, flagBaseURL, flagFileStoragePath, flagDatabaseDSN, flagSecretKey string
+	var flagAuditFile, flagAuditURL string
+	var flagPprofAddress string
+	var flagMemProfileRate int
 	var flagDeleterWorkers, flagDeleterMaxWriters, flagDeleterTaskBuffer, flagDeleterBatchSize int
 	var flagDeleterFlushInterval, flagDeleterFlushTimeout time.Duration
 
@@ -108,6 +140,11 @@ func parse(args []string, environment map[string]string) (*Config, error) {
 	fs.IntVar(&flagDeleterBatchSize, "deleter-batch-size", defaultDeleterBatchSize, "how many records a delete batch holds")
 	fs.DurationVar(&flagDeleterFlushInterval, "deleter-flush-interval", defaultDeleterFlushInterval, "how often a partial delete batch is flushed")
 	fs.DurationVar(&flagDeleterFlushTimeout, "deleter-flush-timeout", defaultDeleterFlushTimeout, "time limit of a single delete batch write")
+	fs.StringVar(&flagAuditFile, "audit-file", defaultAuditFile, "path to the file audit events are appended to; empty disables the file audit sink")
+	fs.StringVar(&flagAuditURL, "audit-url", defaultAuditURL, "URL of the remote audit sink events are posted to; empty disables the remote audit sink")
+	fs.StringVar(&flagPprofAddress, "pprof", defaultPprofAddress, "address of the pprof debug server; empty disables it")
+	fs.IntVar(&flagMemProfileRate, "memprofilerate", defaultMemProfileRate,
+		"override runtime.MemProfileRate in bytes per sample; 0 keeps the runtime default")
 	flagErr := fs.Parse(args)
 
 	passed := make(map[string]bool)
@@ -145,6 +182,18 @@ func parse(args []string, environment map[string]string) (*Config, error) {
 	}
 	if passed["deleter-flush-timeout"] {
 		cfg.Deleter.FlushTimeout = flagDeleterFlushTimeout
+	}
+	if passed["audit-file"] {
+		cfg.Audit.File = flagAuditFile
+	}
+	if passed["audit-url"] {
+		cfg.Audit.URL = flagAuditURL
+	}
+	if passed["pprof"] {
+		cfg.Pprof.Address = flagPprofAddress
+	}
+	if passed["memprofilerate"] {
+		cfg.Pprof.MemProfileRate = flagMemProfileRate
 	}
 
 	envErr := env.ParseWithOptions(&cfg, env.Options{Environment: environment})
