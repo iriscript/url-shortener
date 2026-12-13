@@ -22,6 +22,11 @@ const (
 	contextAuthenticated contextKey = "authenticated"
 )
 
+var (
+	keyUserID        any = contextUserID
+	keyAuthenticated any = contextAuthenticated
+)
+
 func AuthMiddleware(secret string) gin.HandlerFunc {
 	key := []byte(secret)
 
@@ -33,17 +38,17 @@ func AuthMiddleware(secret string) gin.HandlerFunc {
 			return
 		}
 
-		c.Set(contextUserID, userID)
-		c.Set(contextAuthenticated, authenticated)
+		c.Set(keyUserID, userID)
+		c.Set(keyAuthenticated, authenticated)
 
 		c.Next()
 	}
 }
 
 func UserID(c *gin.Context) (string, bool) {
-	userID := c.GetString(contextUserID)
+	userID := c.GetString(keyUserID)
 
-	return userID, userID != "" && c.GetBool(contextAuthenticated)
+	return userID, userID != "" && c.GetBool(keyAuthenticated)
 }
 
 func resolveUser(c *gin.Context, key []byte) (string, bool, error) {

@@ -39,7 +39,7 @@ var testDeleterConfig = config.DeleterConfig{
 	FlushTimeout:  time.Second,
 }
 
-func mustToken(t *testing.T, userID string, secret string, ttl time.Duration) string {
+func mustToken(t testing.TB, userID string, secret string, ttl time.Duration) string {
 	t.Helper()
 
 	token, err := auth.NewToken(userID, []byte(secret), ttl)
@@ -129,25 +129,25 @@ func (m *mockAuditor) collected() []model.AuditEvent {
 	return append([]model.AuditEvent(nil), m.events...)
 }
 
-func newTestHTTPServer(t *testing.T, repo handler.URLRepository) *httptest.Server {
+func newTestHTTPServer(t testing.TB, repo handler.URLRepository) *httptest.Server {
 	t.Helper()
 
 	return newTestHTTPServerWithDeleter(t, repo, &mockDeleter{})
 }
 
-func newTestHTTPServerWithDeleter(t *testing.T, repo handler.URLRepository, del handler.Deleter) *httptest.Server {
+func newTestHTTPServerWithDeleter(t testing.TB, repo handler.URLRepository, del handler.Deleter) *httptest.Server {
 	t.Helper()
 
 	return newTestHTTPServerWith(t, repo, del, &mockAuditor{})
 }
 
-func newTestHTTPServerWithAuditor(t *testing.T, repo handler.URLRepository, aud handler.Auditor) *httptest.Server {
+func newTestHTTPServerWithAuditor(t testing.TB, repo handler.URLRepository, aud handler.Auditor) *httptest.Server {
 	t.Helper()
 
 	return newTestHTTPServerWith(t, repo, &mockDeleter{}, aud)
 }
 
-func newTestHTTPServerWith(t *testing.T, repo handler.URLRepository, del handler.Deleter, aud handler.Auditor) *httptest.Server {
+func newTestHTTPServerWith(t testing.TB, repo handler.URLRepository, del handler.Deleter, aud handler.Auditor) *httptest.Server {
 	t.Helper()
 
 	rout := router.NewRouter(
@@ -161,13 +161,13 @@ func newTestHTTPServerWith(t *testing.T, repo handler.URLRepository, del handler
 	return ts
 }
 
-func newTestServer(t *testing.T, repo handler.URLRepository) *resty.Client {
+func newTestServer(t testing.TB, repo handler.URLRepository) *resty.Client {
 	t.Helper()
 
 	return newTestClient(newTestHTTPServer(t, repo))
 }
 
-func newTestServerWithDeleter(t *testing.T, repo handler.URLRepository, del handler.Deleter) *resty.Client {
+func newTestServerWithDeleter(t testing.TB, repo handler.URLRepository, del handler.Deleter) *resty.Client {
 	t.Helper()
 
 	return newTestClient(newTestHTTPServerWithDeleter(t, repo, del))

@@ -24,7 +24,7 @@ func (m *mockPinger) Ping(ctx context.Context) error {
 	return m.pingFunc(ctx)
 }
 
-func newTestPingServer(t *testing.T, pinger handler.Pinger) *httptest.Server {
+func newTestPingServer(t testing.TB, pinger handler.Pinger) *httptest.Server {
 	t.Helper()
 
 	repo := &mockRepository{

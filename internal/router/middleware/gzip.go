@@ -2,8 +2,10 @@ package middleware
 
 import (
 	"compress/gzip"
+	"io"
 	"net/http"
 	"strings"
+	"sync"
 
 	"github.com/gin-gonic/gin"
 	"github.com/rs/zerolog/log"
@@ -11,19 +13,34 @@ import (
 
 var compressibleTypes = []string{"application/json", "text/html"}
 
+var (
+	gzipWriterPool = sync.Pool{New: func() any { return gzip.NewWriter(io.Discard) }}
+	gzipReaderPool = sync.Pool{New: func() any { return new(gzip.Reader) }}
+)
+
+var emptyReader = strings.NewReader("")
+
 func GzipMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if strings.Contains(c.GetHeader("Content-Encoding"), "gzip") {
-			gr, err := gzip.NewReader(c.Request.Body)
-			if err != nil {
+			gr := gzipReaderPool.Get().(*gzip.Reader)
+
+			if err := gr.Reset(c.Request.Body); err != nil {
+				gzipReaderPool.Put(gr)
+
 				log.Warn().Err(err).Msg("gzip: failed to read compressed request body")
 				c.AbortWithStatus(http.StatusBadRequest)
+
 				return
 			}
+
 			defer func() {
 				if err := gr.Close(); err != nil {
 					log.Warn().Err(err).Msg("gzip: failed to close request body reader")
 				}
+
+				_ = gr.Reset(emptyReader)
+				gzipReaderPool.Put(gr)
 			}()
 
 			c.Request.Body = gr
@@ -59,7 +76,11 @@ func (w *compressWriter) Write(data []byte) (int, error) {
 }
 
 func (w *compressWriter) WriteString(s string) (int, error) {
-	return w.Write([]byte(s))
+	if w.shouldCompress() {
+		return io.WriteString(w.gz, s)
+	}
+
+	return w.ResponseWriter.WriteString(s)
 }
 
 func (w *compressWriter) shouldCompress() bool {
@@ -74,7 +95,9 @@ func (w *compressWriter) shouldCompress() bool {
 			w.Header().Del("Content-Length")
 			w.Header().Set("Content-Encoding", "gzip")
 			w.Header().Add("Vary", "Accept-Encoding")
-			w.gz = gzip.NewWriter(w.ResponseWriter)
+
+			w.gz = gzipWriterPool.Get().(*gzip.Writer)
+			w.gz.Reset(w.ResponseWriter)
 
 			return true
 		}
@@ -91,4 +114,8 @@ func (w *compressWriter) close() {
 	if err := w.gz.Close(); err != nil {
 		log.Error().Err(err).Msg("gzip: failed to close gzip writer")
 	}
+
+	w.gz.Reset(io.Discard)
+	gzipWriterPool.Put(w.gz)
+	w.gz = nil
 }
