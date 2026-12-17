@@ -18,7 +18,11 @@ import (
 const contentTypeJSON = "application/json"
 
 var (
-	ErrClosed         = errors.New("audit sink is closed")
+	// ErrClosed means the sink has already been closed and no longer accepts
+	// events.
+	ErrClosed = errors.New("audit sink is closed")
+	// ErrRemoteRejected means the remote audit server answered the event with a
+	// 4xx or 5xx status.
 	ErrRemoteRejected = errors.New("remote audit server rejected the event")
 )
 

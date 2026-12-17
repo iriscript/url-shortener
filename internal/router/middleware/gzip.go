@@ -20,6 +20,20 @@ var (
 
 var emptyReader = strings.NewReader("")
 
+// GzipMiddleware compresses responses and decompresses requests.
+//
+// A request body sent with Content-Encoding: gzip is decompressed transparently,
+// so handlers always read plain bytes; a body that is not valid gzip aborts the
+// request with 400.
+//
+// The response is compressed only when the client advertises Accept-Encoding:
+// gzip and the response Content-Type starts with application/json or text/html.
+// Plain-text answers — handler.URLHandler.Shorten among them — therefore always
+// travel uncompressed. When a response is compressed, Content-Length is dropped
+// and Content-Encoding: gzip and Vary: Accept-Encoding are set.
+//
+// Readers and writers are taken from pools, so the middleware adds no
+// per-request allocation of a gzip stream.
 func GzipMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if strings.Contains(c.GetHeader("Content-Encoding"), "gzip") {

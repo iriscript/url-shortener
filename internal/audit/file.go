@@ -26,6 +26,9 @@ type FileObserver struct {
 
 var _ Observer = (*FileObserver)(nil)
 
+// NewFileObserver opens path for appending, creating the directory and the file
+// if needed, and returns a sink that writes to it. Existing events in the file
+// are kept.
 func NewFileObserver(path string) (*FileObserver, error) {
 	if dir := filepath.Dir(path); dir != "" {
 		if err := os.MkdirAll(dir, auditDirPerm); err != nil {
@@ -41,10 +44,14 @@ func NewFileObserver(path string) (*FileObserver, error) {
 	return &FileObserver{path: path, file: file, encoder: json.NewEncoder(file)}, nil
 }
 
+// Name returns "file", the name the subject logs delivery failures under.
 func (o *FileObserver) Name() string {
 	return "file"
 }
 
+// Notify appends event to the file as a single JSON line. The call ignores the
+// context — a local append has no deadline to respect — and reports [ErrClosed]
+// once [FileObserver.Close] has run.
 func (o *FileObserver) Notify(_ context.Context, event model.AuditEvent) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -61,6 +68,8 @@ func (o *FileObserver) Notify(_ context.Context, event model.AuditEvent) error {
 	return nil
 }
 
+// Close releases the file. It is safe to call more than once; every later
+// Notify reports [ErrClosed].
 func (o *FileObserver) Close() error {
 	o.mu.Lock()
 	defer o.mu.Unlock()

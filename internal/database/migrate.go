@@ -13,6 +13,9 @@ import (
 	"github.com/iriscript/url-shortener/migrations"
 )
 
+// Migrate applies every pending migration embedded in the migrations package to
+// the database behind dsn. An already up-to-date database is not an error. It
+// reports [ErrNotConfigured] for an empty dsn.
 func Migrate(dsn string) error {
 	if dsn == "" {
 		return ErrNotConfigured

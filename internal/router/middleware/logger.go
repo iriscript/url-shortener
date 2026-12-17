@@ -7,6 +7,8 @@ import (
 	"github.com/rs/zerolog/log"
 )
 
+// LogMiddleware writes one zerolog info record per request — method, URI,
+// latency, status code and response size — after the handler has returned.
 func LogMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		start := time.Now()

@@ -20,14 +20,20 @@ type HTTPObserver struct {
 
 var _ Observer = (*HTTPObserver)(nil)
 
+// NewHTTPObserver returns a sink that posts events to url over an HTTP client
+// whose requests are bounded by timeout.
 func NewHTTPObserver(url string, timeout time.Duration) *HTTPObserver {
 	return &HTTPObserver{url: url, client: &http.Client{Timeout: timeout}}
 }
 
+// Name returns "http", the name the subject logs delivery failures under.
 func (o *HTTPObserver) Name() string {
 	return "http"
 }
 
+// Notify posts event to the remote audit server as JSON and reads the response
+// to completion so the connection can be reused. A status of 400 or above is
+// reported as [ErrRemoteRejected]; the status text is wrapped into the error.
 func (o *HTTPObserver) Notify(ctx context.Context, event model.AuditEvent) error {
 	body, err := json.Marshal(event)
 	if err != nil {
