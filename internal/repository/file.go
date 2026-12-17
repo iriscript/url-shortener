@@ -27,6 +27,13 @@ type record struct {
 	IsDeleted   bool   `json:"is_deleted,omitempty"`
 }
 
+// FileRepository keeps the short links in memory and makes them durable by
+// appending every change to a JSON-lines file. Reads are served from the
+// in-memory index, so they cost the same as with [MemoryRepository]; writes also
+// cost one line appended to the file.
+//
+// Build one with [NewFileRepository] and release the file handle with
+// [FileRepository.Close].
 type FileRepository struct {
 	mu      sync.Mutex
 	index   map[string]string
@@ -40,6 +47,10 @@ type FileRepository struct {
 	encoder *json.Encoder
 }
 
+// NewFileRepository opens the storage file at path, creating the directory and
+// the file if they do not exist, and replays the records already in it into the
+// in-memory index. It fails if the directory cannot be created, the file cannot
+// be opened, or a line in it is not a valid record.
 func NewFileRepository(path string) (*FileRepository, error) {
 	if err := os.MkdirAll(filepath.Dir(path), storageDirPerm); err != nil {
 		return nil, fmt.Errorf("failed to create storage directory: %w", err)
@@ -95,6 +106,12 @@ func (r *FileRepository) load() error {
 	}
 }
 
+// Save stores rec and appends it to the file, returning the identifier it is
+// stored under.
+//
+// It behaves like [MemoryRepository.Save]: [ErrURLConflict] together with the
+// existing identifier for a URL that is already known, [ErrIDConflict] for a
+// taken identifier. It reports [ErrClosed] once [FileRepository.Close] has run.
 func (r *FileRepository) Save(_ context.Context, rec URLRecord) (string, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -113,6 +130,11 @@ func (r *FileRepository) Save(_ context.Context, rec URLRecord) (string, error) 
 	return rec.ID, nil
 }
 
+// SaveBatch stores records and appends the new ones to the file, returning the
+// records with the identifiers they are stored under, in the same order.
+//
+// It behaves like [MemoryRepository.SaveBatch] and additionally reports
+// [ErrClosed] once [FileRepository.Close] has run.
 func (r *FileRepository) SaveBatch(_ context.Context, records []URLRecord) ([]URLRecord, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -187,6 +209,9 @@ func (r *FileRepository) indexRecord(rec record) {
 	}
 }
 
+// Get returns the original URL stored under id, served from the in-memory
+// index. It reports [ErrNotFound] for an unknown identifier and [ErrDeleted]
+// for a deleted one.
 func (r *FileRepository) Get(_ context.Context, id string) (string, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -203,6 +228,8 @@ func (r *FileRepository) Get(_ context.Context, id string) (string, error) {
 	return originalURL, nil
 }
 
+// GetByUser returns every record created by userID, deleted ones excluded. A
+// user with no records yields an empty slice and no error.
 func (r *FileRepository) GetByUser(_ context.Context, userID string) ([]URLRecord, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -219,6 +246,11 @@ func (r *FileRepository) GetByUser(_ context.Context, userID string) ([]URLRecor
 	return records, nil
 }
 
+// MarkDeleted marks the given records deleted and appends a deletion line per
+// record to the file, so the flag survives a restart. As in
+// [MemoryRepository.MarkDeleted], a record is only touched when its stored owner
+// matches the UserID of the request. It reports [ErrClosed] once
+// [FileRepository.Close] has run.
 func (r *FileRepository) MarkDeleted(_ context.Context, records []model.DeleteRecord) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -262,6 +294,8 @@ func (r *FileRepository) append(rec record) error {
 	return nil
 }
 
+// Close releases the storage file. It is safe to call more than once; every
+// later write reports [ErrClosed].
 func (r *FileRepository) Close() error {
 	r.mu.Lock()
 	defer r.mu.Unlock()

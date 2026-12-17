@@ -24,7 +24,7 @@ func (m *mockPinger) Ping(ctx context.Context) error {
 	return m.pingFunc(ctx)
 }
 
-func newTestPingServer(t *testing.T, pinger handler.Pinger) *httptest.Server {
+func newTestPingServer(t testing.TB, pinger handler.Pinger) *httptest.Server {
 	t.Helper()
 
 	repo := &mockRepository{
@@ -33,7 +33,7 @@ func newTestPingServer(t *testing.T, pinger handler.Pinger) *httptest.Server {
 	}
 
 	rout := router.NewRouter(
-		handler.NewURLHandler(repo, &mockDeleter{}, config.HandlerConfig{BaseURL: baseURL}),
+		handler.NewURLHandler(repo, &mockDeleter{}, &mockAuditor{}, config.HandlerConfig{BaseURL: baseURL}),
 		handler.NewPingHandler(pinger),
 		config.AuthConfig{SecretKey: testSecret},
 	)

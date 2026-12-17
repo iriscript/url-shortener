@@ -1,3 +1,14 @@
+// Package deleter deletes short links in the background.
+//
+// handler.URLHandler.DeleteUserURLs hands identifiers to [Deleter.Enqueue] and
+// answers 202 straight away; the actual storage write happens later. Inside, the
+// records of all requests are funnelled into one channel, collected into batches
+// of config.DeleterConfig.BatchSize — or flushed early once FlushInterval has
+// passed — and written by Workers goroutines, so a client deleting a thousand
+// links costs the storage a handful of statements instead of a thousand.
+//
+// The number of goroutines feeding the channel is capped by MaxWriters, which
+// keeps a flood of delete requests from spawning unbounded goroutines.
 package deleter
 
 import (
@@ -12,10 +23,17 @@ import (
 	"github.com/iriscript/url-shortener/internal/model"
 )
 
+// Repository is the storage contract the deleter needs. It is satisfied by every
+// repository in internal/repository.
 type Repository interface {
+	// MarkDeleted marks the records deleted, skipping the ones whose stored
+	// owner does not match the UserID of the record.
 	MarkDeleted(ctx context.Context, records []model.DeleteRecord) error
 }
 
+// Deleter batches deletion requests and writes them to a [Repository] from
+// background goroutines. Build one with [New] and release it with
+// [Deleter.Stop].
 type Deleter struct {
 	repo    Repository
 	cfg     config.DeleterConfig
@@ -30,6 +48,10 @@ type Deleter struct {
 	closed bool
 }
 
+// New builds a deleter over repo and starts its background goroutines. It fails
+// if cfg has a negative TaskBuffer or any other field that is not positive. The
+// returned deleter must be stopped with [Deleter.Stop], otherwise its goroutines
+// and the records still buffered are left behind.
 func New(repo Repository, cfg config.DeleterConfig) (*Deleter, error) {
 	if err := validateConfig(cfg); err != nil {
 		return nil, err
@@ -82,6 +104,13 @@ func validateConfig(cfg config.DeleterConfig) error {
 	return nil
 }
 
+// Enqueue schedules the identifiers for deletion on behalf of userID.
+//
+// Empty identifiers are dropped, and an all-empty list schedules nothing. The
+// call returns before anything has been written, so a short link may still
+// resolve for a short while afterwards. Enqueue blocks only while MaxWriters
+// writers are already busy, and becomes a no-op once [Deleter.Stop] has been
+// called.
 func (d *Deleter) Enqueue(userID string, ids []string) {
 	records := make([]model.DeleteRecord, 0, len(ids))
 	for _, id := range ids {
@@ -173,6 +202,10 @@ func (d *Deleter) flush(buf []model.DeleteRecord) {
 	}
 }
 
+// Stop refuses further work, waits for the records already enqueued to be
+// written and shuts the background goroutines down. It returns the error of ctx
+// if the shutdown does not finish in time, leaving the remaining records
+// unwritten.
 func (d *Deleter) Stop(ctx context.Context) error {
 	d.mu.Lock()
 	d.closed = true
