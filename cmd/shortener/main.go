@@ -99,7 +99,11 @@ func run() error {
 		}
 	}()
 
-	h := handler.NewURLHandler(repo, del, aud, cfg.Handler)
+	h, err := handler.NewURLHandler(repo, del, aud, cfg.Handler)
+	if err != nil {
+		return fmt.Errorf("failed to init handler: %w", err)
+	}
+
 	ping := handler.NewPingHandler(db)
 	rout := router.NewRouter(h, ping, cfg.Auth)
 	srv := server.New(cfg.Server, rout)

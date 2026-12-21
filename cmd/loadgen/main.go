@@ -10,6 +10,7 @@ import (
 	"math/rand"
 	"net/http"
 	"net/http/cookiejar"
+	"net/url"
 	"os"
 	"strings"
 	"sync"
@@ -102,15 +103,27 @@ func run(opt options) error {
 		return err
 	}
 
+	if err := warmup(opt, clients); err != nil {
+		return err
+	}
+
 	pool := &idPool{}
 	st := &stats{}
 	start := time.Now()
 
 	fmt.Printf("seeding %d urls...\n", opt.seedURLs)
-	seed(opt, clients, pool, st)
+	created := seed(opt, clients, pool, st)
+
+	if err := checkUserLinks(opt, clients, created); err != nil {
+		return err
+	}
 
 	fmt.Printf("sending %d requests with %d workers...\n", opt.requests, opt.concurrency)
 	mixed(opt, clients, pool, st)
+
+	if err := reportUserLinks(opt, clients, "after the mixed phase"); err != nil {
+		return err
+	}
 
 	elapsed := time.Since(start)
 	total := st.ok.Load() + st.failed.Load()
@@ -160,8 +173,113 @@ func newClients(n int) ([]*http.Client, error) {
 	return clients, nil
 }
 
-func seed(opt options, clients []*http.Client, pool *idPool, st *stats) {
+func warmup(opt options, clients []*http.Client) error {
+	addr, err := url.Parse(opt.addr)
+	if err != nil {
+		return fmt.Errorf("failed to parse %q: %w", opt.addr, err)
+	}
+
+	for i, client := range clients {
+		if _, code, ok := do(opt, client, http.MethodGet, opt.addr+"/api/user/urls", nil, ""); !ok {
+			return fmt.Errorf("client %d: failed to obtain an auth cookie, status %d", i, code)
+		}
+
+		if !hasAuthCookie(client, addr) {
+			return fmt.Errorf("client %d: the server issued no %q cookie", i, authCookieName)
+		}
+	}
+
+	return nil
+}
+
+func hasAuthCookie(client *http.Client, addr *url.URL) bool {
+	for _, cookie := range client.Jar.Cookies(addr) {
+		if cookie.Name == authCookieName {
+			return true
+		}
+	}
+
+	return false
+}
+
+func countUserURLs(opt options, client *http.Client) (int, error) {
+	body, code, ok := do(opt, client, http.MethodGet, opt.addr+"/api/user/urls", nil, "")
+	if !ok {
+		return 0, fmt.Errorf("the url list request failed with status %d", code)
+	}
+
+	switch code {
+	case http.StatusNoContent:
+		return 0, nil
+	case http.StatusOK:
+		var items []struct {
+			ShortURL string `json:"short_url"`
+		}
+		if err := json.Unmarshal(body, &items); err != nil {
+			return 0, fmt.Errorf("failed to decode the url list: %w", err)
+		}
+
+		return len(items), nil
+	default:
+		return 0, fmt.Errorf("the url list request answered with status %d", code)
+	}
+}
+
+func userLinkCounts(opt options, clients []*http.Client) ([]int, error) {
+	counts := make([]int, len(clients))
+	for i, client := range clients {
+		count, err := countUserURLs(opt, client)
+		if err != nil {
+			return nil, fmt.Errorf("client %d: %w", i, err)
+		}
+
+		counts[i] = count
+	}
+
+	return counts, nil
+}
+
+func printUserLinks(counts []int, when string) int {
+	total := 0
+
+	fmt.Printf("links per user %s:\n", when)
+	for i, count := range counts {
+		total += count
+		fmt.Printf("  user %d: %d\n", i, count)
+	}
+	fmt.Printf("  total: %d\n", total)
+
+	return total
+}
+
+func reportUserLinks(opt options, clients []*http.Client, when string) error {
+	counts, err := userLinkCounts(opt, clients)
+	if err != nil {
+		return err
+	}
+
+	printUserLinks(counts, when)
+
+	return nil
+}
+
+func checkUserLinks(opt options, clients []*http.Client, created int) error {
+	counts, err := userLinkCounts(opt, clients)
+	if err != nil {
+		return err
+	}
+
+	if total := printUserLinks(counts, "after seeding"); total != created {
+		return fmt.Errorf("links per user add up to %d, but seeding created %d: client identities are not stable",
+			total, created)
+	}
+
+	return nil
+}
+
+func seed(opt options, clients []*http.Client, pool *idPool, st *stats) int {
 	var wg sync.WaitGroup
+	var created atomic.Int64
 
 	perWorker := split(opt.seedURLs, opt.concurrency)
 	for w, count := range perWorker {
@@ -181,6 +299,9 @@ func seed(opt options, clients []*http.Client, pool *idPool, st *stats) {
 
 				id, code := shortenPlain(opt, client, target)
 				st.record(code)
+				if code == http.StatusCreated {
+					created.Add(1)
+				}
 				if id != "" {
 					pool.add(id)
 				}
@@ -189,6 +310,8 @@ func seed(opt options, clients []*http.Client, pool *idPool, st *stats) {
 	}
 
 	wg.Wait()
+
+	return int(created.Load())
 }
 
 func mixed(opt options, clients []*http.Client, pool *idPool, st *stats) {
@@ -421,6 +544,8 @@ func extractID(shortURL string) string {
 
 	return shortURL[idx+1:]
 }
+
+const authCookieName = "auth"
 
 const slugAlphabet = "abcdefghijklmnopqrstuvwxyz0123456789"
 

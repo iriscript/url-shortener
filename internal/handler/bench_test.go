@@ -40,8 +40,13 @@ func newBenchRouter(b *testing.B, repo handler.URLRepository) http.Handler {
 
 	gin.SetMode(gin.ReleaseMode)
 
+	h, err := handler.NewURLHandler(repo, &mockDeleter{}, &mockAuditor{}, config.HandlerConfig{BaseURL: baseURL})
+	if err != nil {
+		b.Fatalf("NewURLHandler failed: %v", err)
+	}
+
 	return router.NewRouter(
-		handler.NewURLHandler(repo, &mockDeleter{}, &mockAuditor{}, config.HandlerConfig{BaseURL: baseURL}),
+		h,
 		handler.NewPingHandler(&mockPinger{pingFunc: func(context.Context) error { return nil }}),
 		config.AuthConfig{SecretKey: testSecret},
 	)

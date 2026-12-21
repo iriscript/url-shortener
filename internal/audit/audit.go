@@ -36,11 +36,14 @@ type Observer interface {
 // events to them from a background worker so handlers never wait on a sink.
 type Subject struct {
 	cfg       config.AuditConfig
-	events    chan model.AuditEvent
+	wake      chan struct{}
 	done      chan struct{}
+	stopOnce  sync.Once
 	mu        sync.Mutex
 	observers []Observer
+	queue     []model.AuditEvent
 	closed    bool
+	closeErr  error
 }
 
 // New builds a Subject and subscribes the sinks enabled by cfg: the file sink
@@ -74,9 +77,13 @@ func New(cfg config.AuditConfig) (*Subject, error) {
 // NewSubject starts a Subject without any observers.
 func NewSubject(cfg config.AuditConfig) *Subject {
 	s := &Subject{
-		cfg:    cfg,
-		events: make(chan model.AuditEvent, cfg.Buffer),
-		done:   make(chan struct{}),
+		cfg:  cfg,
+		wake: make(chan struct{}, 1),
+		done: make(chan struct{}),
+	}
+
+	if cfg.Buffer > 0 {
+		s.queue = make([]model.AuditEvent, 0, cfg.Buffer)
 	}
 
 	go s.run()
@@ -103,29 +110,64 @@ func (s *Subject) Subscribe(o Observer) {
 	s.observers = append(s.observers, o)
 }
 
-// Notify publishes an event. It never blocks the caller: once the buffer is full
-// the event is dropped so that a slow sink cannot stall request handling.
+// Notify publishes an event. It never blocks the caller and never drops the
+// event: the queue grows past cfg.Buffer when a sink falls behind, so every
+// event still reaches every subscribed sink, in publication order.
 func (s *Subject) Notify(event model.AuditEvent) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-
 	if s.closed {
+		s.mu.Unlock()
+
 		return
 	}
+	s.queue = append(s.queue, event)
+	backlog := len(s.queue)
+	s.mu.Unlock()
 
+	if s.cfg.Buffer > 0 && backlog == s.cfg.Buffer+1 {
+		log.Warn().Str("action", event.Action).Int("backlog", backlog).
+			Msg("audit: event backlog has outgrown the configured buffer")
+	}
+
+	s.signal()
+}
+
+func (s *Subject) signal() {
 	select {
-	case s.events <- event:
+	case s.wake <- struct{}{}:
 	default:
-		log.Warn().Str("action", event.Action).Msg("audit: event buffer is full, dropping the event")
 	}
 }
 
 func (s *Subject) run() {
-	defer close(s.done)
+	for {
+		batch, closed := s.take()
+		for _, event := range batch {
+			s.dispatch(event)
+		}
 
-	for event := range s.events {
-		s.dispatch(event)
+		if len(batch) > 0 {
+			continue
+		}
+		if closed {
+			break
+		}
+
+		<-s.wake
 	}
+
+	s.closeErr = s.closeObservers()
+	close(s.done)
+}
+
+func (s *Subject) take() ([]model.AuditEvent, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	batch := s.queue
+	s.queue = nil
+
+	return batch, s.closed
 }
 
 func (s *Subject) dispatch(event model.AuditEvent) {
@@ -157,29 +199,33 @@ func (s *Subject) snapshot() []Observer {
 	return append([]Observer(nil), s.observers...)
 }
 
-// Stop drains the already published events and closes every sink that needs it.
-// Notify becomes a no-op once Stop has been called.
+// Stop asks the Subject to drain the published events and close every sink that
+// needs it, then waits for that to finish. Notify becomes a no-op right away.
+//
+// Draining and closing belong to the background worker, so an expired ctx only
+// stops the waiting, never the release of the sinks: Stop then reports
+// ctx.Err(), and a later call — with a context of its own — waits for the same
+// shutdown and reports its result. Every caller sees the same close error.
 func (s *Subject) Stop(ctx context.Context) error {
-	s.mu.Lock()
-	if s.closed {
+	s.stopOnce.Do(func() {
+		s.mu.Lock()
+		s.closed = true
 		s.mu.Unlock()
 
-		return nil
-	}
-	s.closed = true
-	close(s.events)
-	s.mu.Unlock()
+		s.signal()
+	})
 
 	select {
 	case <-s.done:
+		return s.closeErr
 	case <-ctx.Done():
 		return ctx.Err()
 	}
-
-	return s.closeObservers()
 }
 
 func (s *Subject) closeObservers() error {
+	var errs []error
+
 	for _, o := range s.snapshot() {
 		closer, ok := o.(io.Closer)
 		if !ok {
@@ -187,9 +233,9 @@ func (s *Subject) closeObservers() error {
 		}
 
 		if err := closer.Close(); err != nil {
-			return fmt.Errorf("audit: failed to close the %s sink: %w", o.Name(), err)
+			errs = append(errs, fmt.Errorf("audit: failed to close the %s sink: %w", o.Name(), err))
 		}
 	}
 
-	return nil
+	return errors.Join(errs...)
 }

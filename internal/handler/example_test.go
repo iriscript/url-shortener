@@ -70,13 +70,18 @@ func (exampleDeleter) Enqueue(string, []string) {}
 // over the stub repository. The auditor is nil, which is how a service started
 // without audit destinations is wired.
 func newExampleServer() *httptest.Server {
+	h, err := handler.NewURLHandler(
+		exampleRepository{},
+		exampleDeleter{},
+		nil,
+		config.HandlerConfig{BaseURL: baseURL},
+	)
+	if err != nil {
+		panic(err)
+	}
+
 	rout := router.NewRouter(
-		handler.NewURLHandler(
-			exampleRepository{},
-			exampleDeleter{},
-			nil,
-			config.HandlerConfig{BaseURL: baseURL},
-		),
+		h,
 		handler.NewPingHandler(&mockPinger{pingFunc: func(context.Context) error { return nil }}),
 		config.AuthConfig{SecretKey: testSecret},
 	)

@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"math/rand"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -100,19 +101,49 @@ type URLHandler struct {
 }
 
 // NewURLHandler builds a handler over repo and precomputes the prefix every
-// short link is built from, so cfg.BaseURL may be given with or without a
-// trailing slash.
+// short link is built from, so building one at request time stays a single
+// concatenation. cfg.BaseURL may be given with or without a trailing slash; it
+// is rejected when it carries a query or a fragment, is opaque, or lacks a
+// scheme or a host, because an identifier cannot be appended to such an address
+// without silently landing outside its path.
 //
 // auditor may be nil — auditing is then skipped. deleter is only used by
 // [URLHandler.DeleteUserURLs] and may be nil as long as that endpoint is never
 // called with a non-empty list.
-func NewURLHandler(repo URLRepository, deleter Deleter, auditor Auditor, cfg config.HandlerConfig) *URLHandler {
+func NewURLHandler(repo URLRepository, deleter Deleter, auditor Auditor, cfg config.HandlerConfig) (*URLHandler, error) {
+	prefix, err := shortLinkPrefix(cfg.BaseURL)
+	if err != nil {
+		return nil, err
+	}
+
 	return &URLHandler{
 		repo:        repo,
 		deleter:     deleter,
 		auditor:     auditor,
-		shortPrefix: strings.TrimRight(cfg.BaseURL, "/") + "/",
+		shortPrefix: prefix,
+	}, nil
+}
+
+func shortLinkPrefix(baseURL string) (string, error) {
+	trimmed := strings.TrimRight(strings.TrimSpace(baseURL), "/")
+
+	u, err := url.Parse(trimmed)
+	if err != nil {
+		return "", fmt.Errorf("handler: invalid base URL %q: %w", baseURL, err)
 	}
+
+	switch {
+	case u.Opaque != "":
+		return "", fmt.Errorf("handler: base URL %q must not be opaque", baseURL)
+	case u.Scheme == "" || u.Host == "":
+		return "", fmt.Errorf("handler: base URL %q must include a scheme and a host", baseURL)
+	case u.RawQuery != "" || u.ForceQuery:
+		return "", fmt.Errorf("handler: base URL %q must not contain a query", baseURL)
+	case u.Fragment != "":
+		return "", fmt.Errorf("handler: base URL %q must not contain a fragment", baseURL)
+	}
+
+	return u.String() + "/", nil
 }
 
 func (h *URLHandler) shortURL(id string) string {

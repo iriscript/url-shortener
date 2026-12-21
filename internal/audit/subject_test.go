@@ -22,8 +22,9 @@ var testSubjectConfig = config.AuditConfig{Buffer: 8, Timeout: time.Second}
 
 // fakeObserver records the events delivered to it and can fail on purpose.
 type fakeObserver struct {
-	name string
-	err  error
+	name     string
+	err      error
+	closeErr error
 
 	mu     sync.Mutex
 	events []model.AuditEvent
@@ -51,7 +52,7 @@ func (f *fakeObserver) Close() error {
 
 	f.closed = true
 
-	return nil
+	return f.closeErr
 }
 
 func (f *fakeObserver) collected() []model.AuditEvent {
@@ -207,6 +208,84 @@ func TestSubject_NotifyDoesNotBlockOnAFullBuffer(t *testing.T) {
 
 	close(release)
 	stopSubject(t, subject)
+}
+
+func TestSubject_StopTimeoutDoesNotCancelTheRelease(t *testing.T) {
+	release := make(chan struct{})
+	sink := &fakeObserver{name: "sink"}
+
+	subject := audit.NewSubject(config.AuditConfig{Buffer: 1, Timeout: 5 * time.Second})
+	subject.Subscribe(&blockingObserver{release: release})
+	subject.Subscribe(sink)
+
+	subject.Notify(model.AuditEvent{Timestamp: 1, Action: model.ActionShorten, URL: "https://go.dev/"})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+
+	if err := subject.Stop(ctx); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Stop error = %v, want %v", err, context.DeadlineExceeded)
+	}
+	if sink.isClosed() {
+		t.Fatal("the sink was closed while the dispatch was still running")
+	}
+
+	close(release)
+
+	// The worker owns the shutdown, so the expired context above only gave up
+	// waiting; the sinks are still released and a later Stop reports it.
+	stopSubject(t, subject)
+
+	if !sink.isClosed() {
+		t.Error("the sink stayed open after the dispatch had finished")
+	}
+	if got := len(sink.collected()); got != 1 {
+		t.Errorf("sink got %d events, want 1", got)
+	}
+}
+
+func TestSubject_DeliversEveryEventWhenASinkFallsBehind(t *testing.T) {
+	release := make(chan struct{})
+	sink := &fakeObserver{name: "sink"}
+
+	subject := audit.NewSubject(config.AuditConfig{Buffer: 1, Timeout: 5 * time.Second})
+	subject.Subscribe(&blockingObserver{release: release})
+	subject.Subscribe(sink)
+
+	const total = 50
+	for i := range total {
+		subject.Notify(model.AuditEvent{Timestamp: int64(i), Action: model.ActionShorten, URL: "https://go.dev/"})
+	}
+
+	close(release)
+	stopSubject(t, subject)
+
+	got := sink.collected()
+	if len(got) != total {
+		t.Fatalf("sink got %d events, want %d", len(got), total)
+	}
+	for i, event := range got {
+		if event.Timestamp != int64(i) {
+			t.Fatalf("event %d has timestamp %d, want %d", i, event.Timestamp, i)
+		}
+	}
+}
+
+func TestSubject_CloseErrorReachesEveryStopCaller(t *testing.T) {
+	sink := &fakeObserver{name: "sink", closeErr: errSinkFailed}
+
+	subject := audit.NewSubject(testSubjectConfig)
+	subject.Subscribe(sink)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	if err := subject.Stop(ctx); !errors.Is(err, errSinkFailed) {
+		t.Fatalf("first Stop error = %v, want %v", err, errSinkFailed)
+	}
+	if err := subject.Stop(ctx); !errors.Is(err, errSinkFailed) {
+		t.Errorf("second Stop error = %v, want %v", err, errSinkFailed)
+	}
 }
 
 func TestNew_SubscribesOnlyTheConfiguredSinks(t *testing.T) {

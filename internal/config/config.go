@@ -136,9 +136,9 @@ type AuditConfig struct {
 	// disables the remote sink.
 	// Flag -audit-url, variable AUDIT_URL, no default.
 	URL string `env:"AUDIT_URL"`
-	// Buffer is how many published events may wait for delivery. Events
-	// published once the buffer is full are dropped rather than delaying the
-	// request.
+	// Buffer is how many published events the delivery queue holds before it
+	// has to grow. Publishing never blocks the request and never drops the
+	// event; outgrowing the buffer is logged as a backlog warning instead.
 	// No flag; variable AUDIT_BUFFER, default 256.
 	Buffer int `env:"AUDIT_BUFFER"`
 	// Timeout bounds the delivery of one event to one sink.

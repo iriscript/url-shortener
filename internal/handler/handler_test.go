@@ -150,8 +150,13 @@ func newTestHTTPServerWithAuditor(t testing.TB, repo handler.URLRepository, aud 
 func newTestHTTPServerWith(t testing.TB, repo handler.URLRepository, del handler.Deleter, aud handler.Auditor) *httptest.Server {
 	t.Helper()
 
+	h, err := handler.NewURLHandler(repo, del, aud, config.HandlerConfig{BaseURL: baseURL})
+	if err != nil {
+		t.Fatalf("NewURLHandler failed: %v", err)
+	}
+
 	rout := router.NewRouter(
-		handler.NewURLHandler(repo, del, aud, config.HandlerConfig{BaseURL: baseURL}),
+		h,
 		handler.NewPingHandler(&mockPinger{pingFunc: func(context.Context) error { return nil }}),
 		config.AuthConfig{SecretKey: testSecret},
 	)

@@ -32,8 +32,13 @@ func newTestPingServer(t testing.TB, pinger handler.Pinger) *httptest.Server {
 		getFunc:  func(context.Context, string) (string, error) { return "", repository.ErrNotFound },
 	}
 
+	h, err := handler.NewURLHandler(repo, &mockDeleter{}, &mockAuditor{}, config.HandlerConfig{BaseURL: baseURL})
+	if err != nil {
+		t.Fatalf("NewURLHandler failed: %v", err)
+	}
+
 	rout := router.NewRouter(
-		handler.NewURLHandler(repo, &mockDeleter{}, &mockAuditor{}, config.HandlerConfig{BaseURL: baseURL}),
+		h,
 		handler.NewPingHandler(pinger),
 		config.AuthConfig{SecretKey: testSecret},
 	)
