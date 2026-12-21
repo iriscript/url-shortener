@@ -11,11 +11,11 @@ param(
     [string]$Output      = 'profiles\base.pprof',
     [string]$Address     = 'localhost:8080',
     [string]$PprofAddr   = 'localhost:8081',
-    [int]   $Requests    = 20000,
+    [int]   $Requests    = 100000,
     [int]   $Concurrency = 50,
     [int]   $Seed        = 42,
     [int]   $Users       = 8,
-    [int]   $SeedURLs    = 500,
+    [int]   $SeedURLs    = 5000,
     # One heap sample per 4 KiB instead of the runtime default of 512 KiB. The default is far
     # too coarse to diff two profiles: rows move in 512 KiB steps, so a real difference of a
     # few MB disappears into quantisation noise.

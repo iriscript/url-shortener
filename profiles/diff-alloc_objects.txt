@@ -1,18 +1,30 @@
 File: shortener.exe
-Build ID: C:\Users\bella\Desktop\Projects\url-shortener\bin\shortener.exe2026-12-13 22:24:19.8467378 +0500 +05
+Build ID: C:\Users\bella\Desktop\Projects\url-shortener\bin\shortener.exe2026-12-21 12:40:00.9937553 +0500 +05
 Type: alloc_objects
-Time: 2026-12-13 22:24:03 +05
-Showing nodes accounting for -1030826896, 84.86% of 1214795074 total
-Dropped 449 nodes (cum <= 6073975)
-Showing top 10 nodes out of 23
+Time: 2026-12-21 12:39:48 +05
+Showing nodes accounting for -1036017658, 84.88% of 1220555951 total
+Dropped 426 nodes (cum <= 6102779)
       flat  flat%   sum%        cum   cum%
--343507448 28.28% 28.28% -859034878 70.71%  net/url.(*URL).joinPath
- 172092696 14.17% 14.11%  172092696 14.17%  github.com/iriscript/url-shortener/internal/handler.(*URLHandler).shortURL (inline)
--172075806 14.17% 28.28% -515527430 42.44%  path.Join
--171944501 14.15% 42.43% -171944501 14.15%  internal/bytealg.MakeNoZero
--171925465 14.15% 56.58% -171925465 14.15%  net/url.parse
--171788270 14.14% 70.72% -171788270 14.14%  path.(*lazybuf).append (inline)
--171663354 14.13% 84.85% -171663354 14.13%  path.(*lazybuf).string (inline)
-    -18212 0.0015% 84.86% -1031624187 84.92%  github.com/iriscript/url-shortener/internal/router.NewRouter.AuthMiddleware.func3
-      2565 0.00021% 84.86% -1032102102 84.96%  net/http.(*conn).serve
-       899 7.4e-05% 84.86% -1031986664 84.95%  github.com/iriscript/url-shortener/internal/router.NewRouter.GzipMiddleware.func2
+-345301937 28.29% 28.29% -863374363 70.74%  net/url.(*URL).joinPath
+ 172890042 14.16% 14.13% -1036012947 84.88%  github.com/iriscript/url-shortener/internal/handler.(*URLHandler).shortURL
+-172783754 14.16% 28.28% -172783754 14.16%  internal/bytealg.MakeNoZero
+-172773487 14.16% 42.44% -172773487 14.16%  path.(*lazybuf).append (inline)
+-172743945 14.15% 56.59% -172743945 14.15%  net/url.parse
+-172652162 14.15% 70.74% -518072682 42.45%  path.Join
+-172647033 14.14% 84.88% -172647033 14.14%  path.(*lazybuf).string (inline)
+     -8208 0.00067% 84.88% -1037127168 84.97%  net/http.(*conn).serve
+      4112 0.00034% 84.88% -1037051054 84.97%  github.com/iriscript/url-shortener/internal/router.NewRouter.GzipMiddleware.func2
+     -3595 0.00029% 84.88% -1034136360 84.73%  github.com/iriscript/url-shortener/internal/handler.(*URLHandler).UserURLs
+      2309 0.00019% 84.88% -1036703271 84.94%  github.com/iriscript/url-shortener/internal/router.NewRouter.AuthMiddleware.func3
+         0     0% 84.88% -1037075002 84.97%  github.com/gin-gonic/gin.(*Context).Next
+         0     0% 84.88% -1037101538 84.97%  github.com/gin-gonic/gin.(*Engine).ServeHTTP
+         0     0% 84.88% -1037079888 84.97%  github.com/gin-gonic/gin.(*Engine).handleHTTPRequest
+         0     0% 84.88% -1037075002 84.97%  github.com/gin-gonic/gin.CustomRecoveryWithWriter.func1
+         0     0% 84.88% -1037075002 84.97%  github.com/iriscript/url-shortener/internal/router.NewRouter.LogMiddleware.func1
+         0     0% 84.88% -1037101681 84.97%  net/http.serverHandler.ServeHTTP
+         0     0% 84.88% -172783262 14.16%  net/url.(*URL).String
+         0     0% 84.88% -1208902989 99.05%  net/url.JoinPath
+         0     0% 84.88% -172745364 14.15%  net/url.Parse
+         0     0% 84.88% -345420520 28.30%  path.Clean
+         0     0% 84.88% -172783754 14.16%  strings.(*Builder).Grow
+         0     0% 84.88% -172783754 14.16%  strings.(*Builder).grow

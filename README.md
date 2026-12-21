@@ -76,7 +76,12 @@ powershell -ExecutionPolicy Bypass -File profiles\capture.ps1 -Output profiles\r
 ```
 
 Обе нагрузки идентичны: 105 000 запросов, 50 воркеров, seed 42, 8 пользователей,
-in-memory хранилище, одинаковое распределение по эндпоинтам.
+in-memory хранилище, одинаковое распределение по эндпоинтам. Сессии пользователей
+закреплены до старта воркеров, поэтому объём данных совпадает не только по числу
+запросов: суммарно по пользователям получилось 336 012 ссылок в первом замере и
+336 016 во втором — расхождение в четыре ссылки из 336 тысяч. Это важно, потому что
+`UserURLs` даёт 60 % всех аллокаций, и его стоимость линейна по числу ссылок
+пользователя.
 
 Три детали, без которых замер получается недостоверным:
 
@@ -101,31 +106,31 @@ go tool pprof -top -nodecount=30 -sample_index=alloc_space profiles\base.pprof
 go tool pprof -list 'MemoryRepository..store' profiles\base.pprof
 go tool pprof -peek 'net/url.JoinPath$' -sample_index=alloc_space profiles\base.pprof
 ```
-
 ### Что показал базовый профиль
 
-`inuse_space` — 74.8 % удерживаемой памяти приходилось на индекс in-memory хранилища,
+`inuse_space` — 74.2 % удерживаемой памяти приходилось на индекс in-memory хранилища,
 причём построчно видно, что это пять параллельных map:
 
 ```
 ROUTINE ======================== (*MemoryRepository).store
-   65.82MB    65.82MB (flat, cum) 74.80% of Total
-   20.04MB    20.04MB    150:	r.m[rec.ID] = rec.OriginalURL
-   20.02MB    20.02MB    151:	r.byURL[rec.OriginalURL] = rec.ID
-    5.75MB     5.75MB    153:		r.byUser[rec.UserID] = append(r.byUser[rec.UserID], rec.ID)
-   20.02MB    20.02MB    154:		r.owner[rec.ID] = rec.UserID
+   65.80MB    65.80MB (flat, cum) 74.24% of Total
+   20.02MB    20.02MB    200:	r.m[rec.ID] = rec.OriginalURL
+   20.01MB    20.01MB    201:	r.byURL[rec.OriginalURL] = rec.ID
+    5.75MB     5.75MB    203:		r.byUser[rec.UserID] = append(r.byUser[rec.UserID], rec.ID)
+   20.02MB    20.02MB    204:		r.owner[rec.ID] = rec.UserID
 ```
 
 `alloc_space` — около половины всех аллокаций давал `compress/flate.NewWriter`, а
-`net/url.JoinPath` ещё 23 %, причём 99 % вызовов приходило из `UserURLs`:
+`net/url.JoinPath` ещё 45.6 %, причём 99.8 % вызовов приходило из `UserURLs`:
 
 ```
 ----------------------------------------------------------+-------------
-                                         2821.30MB 99.10% |   (*URLHandler).UserURLs
-         0     0%     0%  2846.80MB 23.08%                | net/url.JoinPath
-                                         1547.65MB 54.36% |   net/url.(*URL).joinPath
-                                          990.14MB 34.78% |   net/url.Parse
-                                          309.01MB 10.85% |   net/url.(*URL).String
+                                     70042710.64kB 99.80% |   (*URLHandler).UserURLs
+                                       120927.49kB  0.17% |   (*URLHandler).shortenBatch
+                                        18769.88kB 0.027% |   (*URLHandler).shortenURL
+         0     0%     0% 70182408kB 45.61%                | (*URLHandler).shortURL
+                                        70182408kB   100% |   net/url.JoinPath
+----------------------------------------------------------+-------------
 ```
 
 ### Что оптимизировано
@@ -162,36 +167,34 @@ go tool pprof -top -diff_base=profiles/base.pprof profiles/result.pprof
 ```
 File: shortener.exe
 Type: inuse_space
-Showing nodes accounting for -17.81MB, 20.24% of 88MB total
-Dropped 171 nodes (cum <= 0.44MB)
-Showing top 15 nodes out of 37
+Showing nodes accounting for -19036.65kB, 20.98% of 90757.75kB total
+Dropped 167 nodes (cum <= 453.79kB)
+Showing top 15 nodes out of 33
       flat  flat%   sum%        cum   cum%
-  -16.03MB 18.22% 18.22%   -16.03MB 18.22%  github.com/iriscript/url-shortener/internal/repository.(*MemoryRepository).store
-   -1.34MB  1.52% 19.74%    -1.34MB  1.52%  encoding/json.(*decodeState).literalStore
-   -0.22MB  0.24% 19.98%    -0.22MB  0.24%  github.com/iriscript/url-shortener/internal/handler.generateID
-   -0.21MB  0.24% 20.22%    -0.21MB  0.24%  github.com/iriscript/url-shortener/internal/repository.(*MemoryRepository).MarkDeleted
-   -0.21MB  0.24% 20.46%    -0.62MB   0.7%  github.com/iriscript/url-shortener/internal/handler.(*URLHandler).Shorten
-    0.19MB  0.22% 20.24%     0.19MB  0.22%  encoding/json.(*scanner).pushParseState
-         0     0% 20.24%     0.35MB   0.4%  encoding/json.(*Decoder).Decode
-         0     0% 20.24%     0.33MB  0.37%  encoding/json.(*decodeState).array
-         0     0% 20.24%    -1.33MB  1.51%  encoding/json.(*decodeState).object
-         0     0% 20.24%    -1.27MB  1.44%  encoding/json.(*decodeState).unmarshal
-         0     0% 20.24%    -1.34MB  1.53%  encoding/json.(*decodeState).value
-         0     0% 20.24%    -1.50MB  1.71%  encoding/json.Unmarshal
-         0     0% 20.24%     0.11MB  0.13%  encoding/json.checkValid
-         0     0% 20.24%     0.19MB  0.22%  encoding/json.stateBeginValue
+-16400.57kB 18.07% 18.07% -16400.57kB 18.07%  github.com/iriscript/url-shortener/internal/repository.(*MemoryRepository).store
+-2374.52kB  2.62% 20.69% -2374.52kB  2.62%  encoding/json.(*decodeState).literalStore
+ -213.27kB  0.23% 20.92%  -213.27kB  0.23%  github.com/iriscript/url-shortener/internal/repository.(*MemoryRepository).MarkDeleted
+  -44.26kB 0.049% 20.97%   148.70kB  0.16%  github.com/iriscript/url-shortener/internal/handler.(*URLHandler).Shorten
+   -4.02kB 0.0044% 20.98% -16729.35kB 18.43%  github.com/iriscript/url-shortener/internal/handler.(*URLHandler).ShortenBatch
+         0     0% 20.98%  -655.61kB  0.72%  encoding/json.(*Decoder).Decode
+         0     0% 20.98%  -635.74kB   0.7%  encoding/json.(*decodeState).array
+         0     0% 20.98% -2362.40kB  2.60%  encoding/json.(*decodeState).object
+         0     0% 20.98% -2434.54kB  2.68%  encoding/json.(*decodeState).unmarshal
+         0     0% 20.98% -2370.41kB  2.61%  encoding/json.(*decodeState).value
+         0     0% 20.98% -1738.85kB  1.92%  encoding/json.Unmarshal
+         0     0% 20.98% -18782.97kB 20.70%  github.com/gin-gonic/gin.(*Context).Next
 ```
 
-Удерживаемая память: **88 МБ → 70.16 МБ, −17.81 МБ (−20.24 %)**. Целевая строка `store` —
-**−16.03 МБ**. Построчно видно, за счёт чего: map `owner` на 20 МБ исчез целиком, а
+Удерживаемая память: **88.63 МБ → 70.06 МБ, −18.59 МБ (−20.98 %)**. Целевая строка `store` —
+**−16.02 МБ**. Построчно видно, за счёт чего: map `owner` на 20 МБ исчез целиком, а
 консолидированная запись подорожала всего на 4 МБ.
 
 ```
 ROUTINE ======================== (*MemoryRepository).store   (result.pprof)
-   49.79MB    49.79MB (flat, cum) 70.97% of Total
-    5.76MB     5.76MB    198:		r.byUser[rec.UserID] = append(r.byUser[rec.UserID], rec.ID)
-   24.02MB    24.02MB    201:	r.byID[rec.ID] = entry
-   20.02MB    20.02MB    202:	r.byURL[rec.OriginalURL] = rec.ID
+   49.78MB    49.78MB (flat, cum) 71.05% of Total
+    5.75MB     5.75MB    235:		r.byUser[rec.UserID] = append(r.byUser[rec.UserID], rec.ID)
+   24.02MB    24.02MB    238:	r.byID[rec.ID] = entry
+   20.01MB    20.01MB    239:	r.byURL[rec.OriginalURL] = rec.ID
 ```
 
 Разница в суммарном объёме аллокаций нагляднее:
@@ -199,30 +202,31 @@ ROUTINE ======================== (*MemoryRepository).store   (result.pprof)
 ```
 go tool pprof -top -sample_index=alloc_space -diff_base=profiles/base.pprof profiles/result.pprof
 ```
-
 ```
 File: shortener.exe
 Type: alloc_space
-Showing nodes accounting for -130174.41MB, 80.05% of 162626.40MB total
-Dropped 420 nodes (cum <= 813.13MB)
-Showing top 20 nodes out of 52
+Showing nodes accounting for -116029.52MB, 77.22% of 150264.79MB total
+Dropped 402 nodes (cum <= 751.32MB)
+Showing top 20 nodes out of 51
       flat  flat%   sum%        cum   cum%
--28855.47MB 17.74% 17.74% -36721.79MB 22.58%  net/url.(*URL).joinPath
--23610.37MB 14.52% 32.26% -23610.37MB 14.52%  net/url.parse
--23300.79MB 14.33% 46.59% -28331.21MB 17.42%  compress/flate.NewWriter (inline)
--18442.50MB 11.34% 57.93% -18442.50MB 11.34%  bytes.growSlice
--18401.62MB 11.32% 69.25% -48130.38MB 29.60%  encoding/json.Marshal
-   -7871MB  4.84% 74.08%    -7871MB  4.84%  internal/bytealg.MakeNoZero
- 5251.85MB  3.23% 70.86%  5251.85MB  3.23%  github.com/iriscript/url-shortener/internal/handler.(*URLHandler).shortURL (inline)
--4890.23MB  3.01% 73.86% -4890.23MB  3.01%  compress/flate.(*compressor).initDeflate (inline)
+-28999.99MB 19.30% 19.30% -36905.15MB 24.56%  net/url.(*URL).joinPath
+-23722.77MB 15.79% 35.09% -23722.77MB 15.79%  net/url.parse
+-23286.23MB 15.50% 50.58% -28311.94MB 18.84%  compress/flate.NewWriter (inline)
+-22401.97MB 14.91% 65.49% -22401.97MB 14.91%  bytes.growSlice
+-7909.46MB  5.26% 70.76% -7909.46MB  5.26%  internal/bytealg.MakeNoZero
+ 5276.19MB  3.51% 67.24% -63261.32MB 42.10%  github.com/iriscript/url-shortener/internal/handler.(*URLHandler).shortURL
+-4887.23MB  3.25% 70.50% -4887.23MB  3.25%  compress/flate.(*compressor).initDeflate (inline)
+-2636.31MB  1.75% 72.25% -2636.31MB  1.75%  path.(*lazybuf).append (inline)
+-2634.46MB  1.75% 74.00% -7905.16MB  5.26%  path.Join
+-1743.55MB  1.16% 76.92% -1743.55MB  1.16%  compress/flate.(*dictDecoder).init (inline)
 ```
 
-**−130 174 МБ (−80.05 %)** суммарных аллокаций: со 162.6 ГБ до 32.5 ГБ на одинаковой
+**−116 030 МБ (−77.22 %)** суммарных аллокаций: со 150.3 ГБ до 34.2 ГБ на одинаковой
 нагрузке. Единственная заметная положительная строка — `shortURL` (+5.3 ГБ): конкатенация,
 заменившая около 68 ГБ аллокаций `url.JoinPath`.
 
-По количеству объектов (`-sample_index=alloc_objects`) — **−1 030 826 896 (−84.86 %)**,
-из них −859 034 878 приходится на `net/url.(*URL).joinPath`.
+По количеству объектов (`-sample_index=alloc_objects`) — **−1 036 017 658 (−84.88 %)**,
+из них −863 374 363 приходится на `net/url.(*URL).joinPath`.
 
 ### Бенчмарки до и после
 
@@ -245,13 +249,22 @@ Showing top 20 nodes out of 52
 | `GenerateID` | 79.1 → 21.8 (3.6×) | 8 → 8 | 1 → 1 |
 | `Redirect` | 9 300 → 8 397 | 10 182 → 10 155 | 76 → 76 |
 
-Сквозная пропускная способность на одинаковой нагрузке выросла с **1 381 до 2 546 req/s (+84 %)**.
+Сквозная пропускная способность на одинаковой нагрузке выросла с **1 578 до 2 553 req/s (+62 %)**:
+105 000 запросов за 1 мин 6.5 с против 41.1 с.
 
 ### Честные оговорки
 
 - **`GenerateID` не стал экономнее по памяти** — и не мог: escape-анализ показывает
   `make([]byte, 8) does not escape`, то есть массив и так на стеке, а единственная
   аллокация — возвращаемая строка. Ускорение в 3.6 раза дал отказ от восьми вызовов ГСЧ.
+- **«До»-профиль реконструирован, а не снят с исторического коммита.** Подходящего
+  коммита не существует: в `8f4551d` ещё нет ни `-pprof`, ни `cmd/loadgen`, то есть снять
+  профиль там нечем. Поэтому `base.pprof` снят с копии текущего дерева, в которой точечно
+  откачены ровно три измеряемые оптимизации: `shortURL` возвращён к `url.JoinPath`, пулы
+  gzip убраны, свёрнутый индекс `MemoryRepository` развёрнут обратно в пять map. Копия
+  проходит те же тесты `./internal/handler`, `./internal/router/...` и `./internal/repository`,
+  то есть отличается от рабочего дерева только стоимостью, не поведением. Побочный след:
+  в `Build ID` внутри `base.pprof` виден путь временной папки, из которой собирался бинарник.
 - **Гонки не проверены детектором**: `-race` требует cgo, а в окружении нет C-компилятора.
   Вместо этого корректность пула проверяется тестами
   `TestGzipMiddleware_Concurrent*` и `_RejectedBodyDoesNotPoisonThePool`, которые

@@ -109,23 +109,27 @@ func run(opt options) error {
 
 	pool := &idPool{}
 	st := &stats{}
-	start := time.Now()
 
+	// Only the two load phases are timed: the warm-up and the per-user checks
+	// issue requests of their own, which st does not count.
 	fmt.Printf("seeding %d urls...\n", opt.seedURLs)
+	seedStart := time.Now()
 	created := seed(opt, clients, pool, st)
+	elapsed := time.Since(seedStart)
 
 	if err := checkUserLinks(opt, clients, created); err != nil {
 		return err
 	}
 
 	fmt.Printf("sending %d requests with %d workers...\n", opt.requests, opt.concurrency)
+	mixedStart := time.Now()
 	mixed(opt, clients, pool, st)
+	elapsed += time.Since(mixedStart)
 
 	if err := reportUserLinks(opt, clients, "after the mixed phase"); err != nil {
 		return err
 	}
 
-	elapsed := time.Since(start)
 	total := st.ok.Load() + st.failed.Load()
 
 	fmt.Printf("\ndone in %s\n", elapsed.Round(time.Millisecond))

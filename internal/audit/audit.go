@@ -140,11 +140,17 @@ func (s *Subject) signal() {
 }
 
 func (s *Subject) run() {
+	var spare []model.AuditEvent
+
 	for {
-		batch, closed := s.take()
+		batch, closed := s.take(spare)
 		for _, event := range batch {
 			s.dispatch(event)
 		}
+
+		// The batch has been delivered, so its array can serve as the next
+		// queue; that keeps the configured capacity instead of reallocating.
+		spare = batch[:0]
 
 		if len(batch) > 0 {
 			continue
@@ -160,12 +166,12 @@ func (s *Subject) run() {
 	close(s.done)
 }
 
-func (s *Subject) take() ([]model.AuditEvent, bool) {
+func (s *Subject) take(spare []model.AuditEvent) ([]model.AuditEvent, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	batch := s.queue
-	s.queue = nil
+	s.queue = spare[:0]
 
 	return batch, s.closed
 }

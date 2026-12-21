@@ -69,9 +69,11 @@ func (f *fakeObserver) isClosed() bool {
 	return f.closed
 }
 
-// blockingObserver holds the dispatch loop until release is closed.
+// blockingObserver holds the dispatch loop until release is closed. When
+// entered is set, it reports there that a delivery has started.
 type blockingObserver struct {
 	release chan struct{}
+	entered chan struct{}
 }
 
 var _ audit.Observer = (*blockingObserver)(nil)
@@ -79,6 +81,13 @@ var _ audit.Observer = (*blockingObserver)(nil)
 func (b *blockingObserver) Name() string { return "blocking" }
 
 func (b *blockingObserver) Notify(ctx context.Context, _ model.AuditEvent) error {
+	if b.entered != nil {
+		select {
+		case b.entered <- struct{}{}:
+		default:
+		}
+	}
+
 	select {
 	case <-b.release:
 		return nil
@@ -208,6 +217,52 @@ func TestSubject_NotifyDoesNotBlockOnAFullBuffer(t *testing.T) {
 
 	close(release)
 	stopSubject(t, subject)
+}
+
+func TestSubject_FileSinkGetsEveryEventWhenTheQueueOverflows(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "audit.log")
+
+	file, err := audit.NewFileObserver(path)
+	if err != nil {
+		t.Fatalf("failed to create the file sink: %v", err)
+	}
+
+	release := make(chan struct{})
+	entered := make(chan struct{}, 1)
+
+	subject := audit.NewSubject(config.AuditConfig{Buffer: 1, Timeout: 5 * time.Second})
+	subject.Subscribe(&blockingObserver{release: release, entered: entered})
+	subject.Subscribe(file)
+
+	want := []model.AuditEvent{
+		{Timestamp: 1, Action: model.ActionShorten, UserID: "u1", URL: "https://go.dev/1"},
+		{Timestamp: 2, Action: model.ActionShorten, UserID: "u1", URL: "https://go.dev/2"},
+		{Timestamp: 3, Action: model.ActionFollow, UserID: "u1", URL: "https://go.dev/3"},
+	}
+
+	subject.Notify(want[0])
+
+	select {
+	case <-entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the slow sink never started handling the first event")
+	}
+
+	subject.Notify(want[1])
+	subject.Notify(want[2])
+
+	close(release)
+	stopSubject(t, subject)
+
+	got := readEvents(t, path)
+	if len(got) != len(want) {
+		t.Fatalf("the file sink got %d of %d events", len(got), len(want))
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("event %d = %+v, want %+v", i, got[i], want[i])
+		}
+	}
 }
 
 func TestSubject_StopTimeoutDoesNotCancelTheRelease(t *testing.T) {

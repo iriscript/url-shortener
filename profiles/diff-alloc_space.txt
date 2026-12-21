@@ -1,28 +1,28 @@
 File: shortener.exe
-Build ID: C:\Users\bella\Desktop\Projects\url-shortener\bin\shortener.exe2026-12-13 22:24:19.8467378 +0500 +05
+Build ID: C:\Users\bella\Desktop\Projects\url-shortener\bin\shortener.exe2026-12-21 12:40:00.9937553 +0500 +05
 Type: alloc_space
-Time: 2026-12-13 22:24:03 +05
-Showing nodes accounting for -130174.41MB, 80.05% of 162626.40MB total
-Dropped 420 nodes (cum <= 813.13MB)
-Showing top 20 nodes out of 52
+Time: 2026-12-21 12:39:48 +05
+Showing nodes accounting for -116029.52MB, 77.22% of 150264.79MB total
+Dropped 402 nodes (cum <= 751.32MB)
+Showing top 20 nodes out of 51
       flat  flat%   sum%        cum   cum%
--28855.47MB 17.74% 17.74% -36721.79MB 22.58%  net/url.(*URL).joinPath
--23610.37MB 14.52% 32.26% -23610.37MB 14.52%  net/url.parse
--23300.79MB 14.33% 46.59% -28331.21MB 17.42%  compress/flate.NewWriter (inline)
--18442.50MB 11.34% 57.93% -18442.50MB 11.34%  bytes.growSlice
--18401.62MB 11.32% 69.25% -48130.38MB 29.60%  encoding/json.Marshal
-   -7871MB  4.84% 74.08%    -7871MB  4.84%  internal/bytealg.MakeNoZero
- 5251.85MB  3.23% 70.86%  5251.85MB  3.23%  github.com/iriscript/url-shortener/internal/handler.(*URLHandler).shortURL (inline)
--4890.23MB  3.01% 73.86% -4890.23MB  3.01%  compress/flate.(*compressor).initDeflate (inline)
--2625.67MB  1.61% 75.48% -7866.32MB  4.84%  path.Join
--2621.28MB  1.61% 77.09% -2621.28MB  1.61%  path.(*lazybuf).append (inline)
--2619.37MB  1.61% 78.70% -2619.37MB  1.61%  path.(*lazybuf).string (inline)
--1743.40MB  1.07% 79.77% -1743.40MB  1.07%  compress/flate.(*dictDecoder).init (inline)
- -410.77MB  0.25% 80.02% -2154.17MB  1.32%  compress/flate.NewReader
-  -38.44MB 0.024% 80.05% -2474.23MB  1.52%  compress/gzip.NewReader
-    6.31MB 0.0039% 80.04% -105580.45MB 64.92%  github.com/iriscript/url-shortener/internal/handler.(*URLHandler).UserURLs
-   -1.15MB 0.00071% 80.04% -28410.12MB 17.47%  github.com/gin-gonic/gin.(*Context).Data (inline)
-   -0.33MB 0.00021% 80.04% -18442.83MB 11.34%  bytes.(*Buffer).grow
-   -0.28MB 0.00017% 80.05% -128210.54MB 78.84%  github.com/iriscript/url-shortener/internal/router.NewRouter.AuthMiddleware.func3
-    0.06MB 3.6e-05% 80.05% -15034.88MB  9.25%  github.com/iriscript/url-shortener/internal/handler.(*URLHandler).ShortenJSON
-    0.04MB 2.4e-05% 80.05% -130672.18MB 80.35%  net/http.(*conn).serve
+-28999.99MB 19.30% 19.30% -36905.15MB 24.56%  net/url.(*URL).joinPath
+-23722.77MB 15.79% 35.09% -23722.77MB 15.79%  net/url.parse
+-23286.23MB 15.50% 50.58% -28311.94MB 18.84%  compress/flate.NewWriter (inline)
+-22401.97MB 14.91% 65.49% -22401.97MB 14.91%  bytes.growSlice
+-7909.46MB  5.26% 70.76% -7909.46MB  5.26%  internal/bytealg.MakeNoZero
+ 5276.19MB  3.51% 67.24% -63261.32MB 42.10%  github.com/iriscript/url-shortener/internal/handler.(*URLHandler).shortURL
+-4887.23MB  3.25% 70.50% -4887.23MB  3.25%  compress/flate.(*compressor).initDeflate (inline)
+-2636.31MB  1.75% 72.25% -2636.31MB  1.75%  path.(*lazybuf).append (inline)
+-2634.46MB  1.75% 74.00% -7905.16MB  5.26%  path.Join
+-2634.38MB  1.75% 75.76% -2634.38MB  1.75%  path.(*lazybuf).string (inline)
+-1743.55MB  1.16% 76.92% -1743.55MB  1.16%  compress/flate.(*dictDecoder).init (inline)
+ -409.21MB  0.27% 77.19% -2152.76MB  1.43%  compress/flate.NewReader
+  -38.26MB 0.025% 77.22% -2474.60MB  1.65%  compress/gzip.NewReader
+   -1.72MB 0.0011% 77.22% -91505.96MB 60.90%  github.com/iriscript/url-shortener/internal/handler.(*URLHandler).UserURLs
+   -0.30MB 0.0002% 77.22% -22402.27MB 14.91%  bytes.(*Buffer).grow
+    0.13MB 8.4e-05% 77.22% -116454.53MB 77.50%  github.com/iriscript/url-shortener/internal/router.NewRouter.GzipMiddleware.func2
+   -0.13MB 8.3e-05% 77.22% -116512.19MB 77.54%  net/http.(*conn).serve
+    0.12MB 8.1e-05% 77.22% -15013.89MB  9.99%  github.com/iriscript/url-shortener/internal/handler.(*URLHandler).ShortenJSON
+    0.10MB 6.8e-05% 77.22% -28369.48MB 18.88%  github.com/gin-gonic/gin.(*Context).Data (inline)
+   -0.07MB 4.7e-05% 77.22% -7543.26MB  5.02%  github.com/iriscript/url-shortener/internal/handler.(*URLHandler).ShortenBatch
