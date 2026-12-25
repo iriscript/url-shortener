@@ -1,0 +1,16 @@
+# Go-инструменты (gofmt, goimports) работают только с LF.
+# Фиксируем окончания строк, чтобы не зависеть от core.autocrlf на Windows.
+* text=auto eol=lf
+
+*.go   text eol=lf
+*.sql  text eol=lf
+*.md   text eol=lf
+*.yml  text eol=lf
+*.sum  text eol=lf
+*.mod  text eol=lf
+
+# Windows-скрипты оставляем с родными CRLF
+*.ps1  text eol=crlf
+
+# Бинарные артефакты профилирования не трогаем
+*.pprof binary

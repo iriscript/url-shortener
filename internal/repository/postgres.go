@@ -14,14 +14,25 @@ import (
 	"github.com/iriscript/url-shortener/internal/model"
 )
 
+// PostgresRepository stores the short links in PostgreSQL, over the connection
+// pool of a [database.DB]. It holds no state of its own, so it is safe for
+// concurrent use. Build one with [NewPostgresRepository]; the schema is created
+// by database.Migrate.
 type PostgresRepository struct {
 	pool *pgxpool.Pool
 }
 
+// NewPostgresRepository builds a repository over the connection pool of db.
 func NewPostgresRepository(db *database.DB) *PostgresRepository {
 	return &PostgresRepository{pool: db.Pool()}
 }
 
+// Save inserts rec and returns the identifier it is stored under.
+//
+// A URL that is already stored and not deleted leaves the table untouched; the
+// identifier of the existing row is then returned together with
+// [ErrURLConflict]. A unique-violation on the identifier itself is reported as
+// [ErrIDConflict].
 func (r *PostgresRepository) Save(ctx context.Context, rec URLRecord) (string, error) {
 	const query = `INSERT INTO short_urls (short_id, original_url, user_id)
 		VALUES ($1, $2, $3)
@@ -50,6 +61,10 @@ func (r *PostgresRepository) Save(ctx context.Context, rec URLRecord) (string, e
 	return storedID, nil
 }
 
+// SaveBatch inserts records in a single statement and returns them, in the same
+// order, with the identifiers they are stored under; records whose original URL
+// is already stored keep the existing identifier. A unique-violation on an
+// identifier is reported as [ErrIDConflict].
 func (r *PostgresRepository) SaveBatch(ctx context.Context, records []URLRecord) ([]URLRecord, error) {
 	const query = `WITH input AS (
 			SELECT *
@@ -121,6 +136,8 @@ func (r *PostgresRepository) getIDByURL(ctx context.Context, originalURL string)
 	return id, nil
 }
 
+// Get returns the original URL stored under id. It reports [ErrNotFound] for an
+// unknown identifier and [ErrDeleted] for a deleted one.
 func (r *PostgresRepository) Get(ctx context.Context, id string) (string, error) {
 	const query = `SELECT original_url, is_deleted FROM short_urls WHERE short_id = $1`
 
@@ -140,6 +157,8 @@ func (r *PostgresRepository) Get(ctx context.Context, id string) (string, error)
 	return originalURL, nil
 }
 
+// GetByUser returns every record created by userID, deleted ones excluded, in
+// insertion order. A user with no records yields an empty slice and no error.
 func (r *PostgresRepository) GetByUser(ctx context.Context, userID string) ([]URLRecord, error) {
 	const query = `SELECT short_id, original_url
 		FROM short_urls
@@ -152,7 +171,7 @@ func (r *PostgresRepository) GetByUser(ctx context.Context, userID string) ([]UR
 	}
 	defer rows.Close()
 
-	records := make([]URLRecord, 0)
+	records := make([]URLRecord, 0, 16)
 	for rows.Next() {
 		rec := URLRecord{UserID: userID}
 		if err := rows.Scan(&rec.ID, &rec.OriginalURL); err != nil {
@@ -168,6 +187,9 @@ func (r *PostgresRepository) GetByUser(ctx context.Context, userID string) ([]UR
 	return records, nil
 }
 
+// MarkDeleted marks the given records deleted in one statement. The update is
+// scoped to rows whose user_id matches the UserID of the request, so links owned
+// by somebody else stay untouched. An empty slice is a no-op.
 func (r *PostgresRepository) MarkDeleted(ctx context.Context, records []model.DeleteRecord) error {
 	if len(records) == 0 {
 		return nil

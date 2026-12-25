@@ -1,0 +1,23 @@
+File: shortener.exe
+Build ID: C:\Users\bella\Desktop\Projects\url-shortener\bin\shortener.exe2026-12-21 12:40:00.9937553 +0500 +05
+Type: inuse_space
+Time: 2026-12-21 12:39:48 +05
+Showing nodes accounting for -19036.65kB, 20.98% of 90757.75kB total
+Dropped 167 nodes (cum <= 453.79kB)
+Showing top 15 nodes out of 33
+      flat  flat%   sum%        cum   cum%
+-16400.57kB 18.07% 18.07% -16400.57kB 18.07%  github.com/iriscript/url-shortener/internal/repository.(*MemoryRepository).store
+-2374.52kB  2.62% 20.69% -2374.52kB  2.62%  encoding/json.(*decodeState).literalStore
+ -213.27kB  0.23% 20.92%  -213.27kB  0.23%  github.com/iriscript/url-shortener/internal/repository.(*MemoryRepository).MarkDeleted
+  -44.26kB 0.049% 20.97%   148.70kB  0.16%  github.com/iriscript/url-shortener/internal/handler.(*URLHandler).Shorten
+   -4.02kB 0.0044% 20.98% -16729.35kB 18.43%  github.com/iriscript/url-shortener/internal/handler.(*URLHandler).ShortenBatch
+         0     0% 20.98%  -655.61kB  0.72%  encoding/json.(*Decoder).Decode
+         0     0% 20.98%  -635.74kB   0.7%  encoding/json.(*decodeState).array
+         0     0% 20.98% -2362.40kB  2.60%  encoding/json.(*decodeState).object
+         0     0% 20.98% -2434.54kB  2.68%  encoding/json.(*decodeState).unmarshal
+         0     0% 20.98% -2370.41kB  2.61%  encoding/json.(*decodeState).value
+         0     0% 20.98% -1738.85kB  1.92%  encoding/json.Unmarshal
+         0     0% 20.98% -18782.97kB 20.70%  github.com/gin-gonic/gin.(*Context).Next
+         0     0% 20.98% -18782.97kB 20.70%  github.com/gin-gonic/gin.(*Engine).ServeHTTP
+         0     0% 20.98% -18782.97kB 20.70%  github.com/gin-gonic/gin.(*Engine).handleHTTPRequest
+         0     0% 20.98% -18782.97kB 20.70%  github.com/gin-gonic/gin.CustomRecoveryWithWriter.func1

@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -38,7 +39,7 @@ var testDeleterConfig = config.DeleterConfig{
 	FlushTimeout:  time.Second,
 }
 
-func mustToken(t *testing.T, userID string, secret string, ttl time.Duration) string {
+func mustToken(t testing.TB, userID string, secret string, ttl time.Duration) string {
 	t.Helper()
 
 	token, err := auth.NewToken(userID, []byte(secret), ttl)
@@ -106,17 +107,56 @@ func (m *mockDeleter) Enqueue(userID string, ids []string) {
 	}
 }
 
-func newTestHTTPServer(t *testing.T, repo handler.URLRepository) *httptest.Server {
+// mockAuditor records every published event so tests can assert on the fan-out.
+type mockAuditor struct {
+	mu     sync.Mutex
+	events []model.AuditEvent
+}
+
+var _ handler.Auditor = (*mockAuditor)(nil)
+
+func (m *mockAuditor) Notify(event model.AuditEvent) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	m.events = append(m.events, event)
+}
+
+func (m *mockAuditor) collected() []model.AuditEvent {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	return append([]model.AuditEvent(nil), m.events...)
+}
+
+func newTestHTTPServer(t testing.TB, repo handler.URLRepository) *httptest.Server {
 	t.Helper()
 
 	return newTestHTTPServerWithDeleter(t, repo, &mockDeleter{})
 }
 
-func newTestHTTPServerWithDeleter(t *testing.T, repo handler.URLRepository, del handler.Deleter) *httptest.Server {
+func newTestHTTPServerWithDeleter(t testing.TB, repo handler.URLRepository, del handler.Deleter) *httptest.Server {
 	t.Helper()
 
+	return newTestHTTPServerWith(t, repo, del, &mockAuditor{})
+}
+
+func newTestHTTPServerWithAuditor(t testing.TB, repo handler.URLRepository, aud handler.Auditor) *httptest.Server {
+	t.Helper()
+
+	return newTestHTTPServerWith(t, repo, &mockDeleter{}, aud)
+}
+
+func newTestHTTPServerWith(t testing.TB, repo handler.URLRepository, del handler.Deleter, aud handler.Auditor) *httptest.Server {
+	t.Helper()
+
+	h, err := handler.NewURLHandler(repo, del, aud, config.HandlerConfig{BaseURL: baseURL})
+	if err != nil {
+		t.Fatalf("NewURLHandler failed: %v", err)
+	}
+
 	rout := router.NewRouter(
-		handler.NewURLHandler(repo, del, config.HandlerConfig{BaseURL: baseURL}),
+		h,
 		handler.NewPingHandler(&mockPinger{pingFunc: func(context.Context) error { return nil }}),
 		config.AuthConfig{SecretKey: testSecret},
 	)
@@ -126,13 +166,13 @@ func newTestHTTPServerWithDeleter(t *testing.T, repo handler.URLRepository, del 
 	return ts
 }
 
-func newTestServer(t *testing.T, repo handler.URLRepository) *resty.Client {
+func newTestServer(t testing.TB, repo handler.URLRepository) *resty.Client {
 	t.Helper()
 
 	return newTestClient(newTestHTTPServer(t, repo))
 }
 
-func newTestServerWithDeleter(t *testing.T, repo handler.URLRepository, del handler.Deleter) *resty.Client {
+func newTestServerWithDeleter(t testing.TB, repo handler.URLRepository, del handler.Deleter) *resty.Client {
 	t.Helper()
 
 	return newTestClient(newTestHTTPServerWithDeleter(t, repo, del))
